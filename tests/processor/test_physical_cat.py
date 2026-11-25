@@ -31,7 +31,7 @@ def test_cx_prefactor() -> None:
     for term in terms:
         idx = pauli_label_to_index(term)
         s = np.logaddexp(s, np.log(ret.quantum_errors[idx, idx]))
-    assert np.exp(s) == pytest.approx(0.5 * np.exp(-2 * 19))
+    assert np.exp(s) == pytest.approx(0.5 * np.exp(-2 * 19), rel=1e-3, abs=0)
 
 
 def test_idle_prefactor() -> None:
@@ -45,7 +45,7 @@ def test_idle_prefactor() -> None:
     for term in terms:
         idx = pauli_label_to_index(term)
         s = np.logaddexp(s, np.log(ret.quantum_errors[idx, idx]))
-    assert np.exp(s) == pytest.approx(1e-11)
+    assert np.exp(s) == pytest.approx(1e-11, rel=2e-2, abs=0)
 
 
 def test_parameter_validation() -> None:

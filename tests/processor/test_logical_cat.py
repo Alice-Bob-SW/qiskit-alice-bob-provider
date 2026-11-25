@@ -129,9 +129,11 @@ def test_1q_instruction() -> None:
     assert applied.readout_errors is None
     diag = np.diag(applied.quantum_errors)
     assert diag[0] == pytest.approx(1.0)  # first order
-    assert diag[1] == pytest.approx(px)  # first order
-    assert diag[2] == pytest.approx(px * pz)
-    assert diag[3] == pytest.approx(pz)  # first order
+    assert diag[1] == pytest.approx(px, rel=1e-3, abs=0)  # first order
+    # The formula subtracts numbers near 1, so a result below 1e-15 is
+    # rounding noise.
+    assert diag[2] == pytest.approx(px * pz, abs=1e-15)
+    assert diag[3] == pytest.approx(pz, rel=1e-6, abs=0)  # first order
     assert diag.sum() == pytest.approx(1.0)
 
 

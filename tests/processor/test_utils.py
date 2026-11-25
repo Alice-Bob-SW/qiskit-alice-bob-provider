@@ -100,8 +100,10 @@ def test_flip_error() -> None:
     input = [1e-12, 1e-13, 1e-14]
     expected = [1e-12, 1e-13, 1e-14]
     out = full_flip_error(input)
+    # The formula subtracts numbers near 1, so its absolute error is near
+    # 1e-16.
     for i in range(3):
-        assert out[i] == pytest.approx(expected[i])
+        assert out[i] == pytest.approx(expected[i], abs=1e-15)
 
 
 def test_compose_errors() -> None:
