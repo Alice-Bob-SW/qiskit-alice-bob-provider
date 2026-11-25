@@ -44,7 +44,7 @@ from qiskit.circuit.library import (
 )
 from qiskit.transpiler import Target
 
-from ..custom_instructions import MeasureX, MeasureY
+from ..custom_instructions import MeasureX, MeasureXDestructive, MeasureY
 
 
 def ab_target_to_qiskit_target(ab_target: Dict) -> Target:
@@ -154,6 +154,8 @@ def _qir_signature_to_qiskit_instructions(
         return [('z', ZGate())]
     elif instr_short_name == 'mx':
         return [('measure_x', MeasureX())]
+    elif instr_short_name == 'mx_destructive':
+        return [('measure_x_destructive', MeasureXDestructive())]
     elif instr_short_name == 'my':
         return [('measure_y', MeasureY())]
     elif instr_short_name == 'rzz':

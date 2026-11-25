@@ -95,6 +95,12 @@ An X or Y preparation or measurement becomes a Z one plus one Q gate. After
 an X or Y measurement, the qubit stays in the Z basis, because a measurement
 on Helium destroys the qubit.
 
+If the target announces a destructive X measurement, `measure_x` becomes
+`measure_x_destructive`, with no Q gate. You can also write
+`circ.measure_x_destructive(qubit, clbit)`. After this measurement the qubit
+has no state. The transpilation refuses each later operation on that qubit,
+except an `initialize`, a `reset` or a `delay`.
+
 A Q gate (`sx`) breaks the noise bias of a cat qubit: it turns phase flips into
 bit flips. At optimization level 0, the transpilation writes each X or Y
 rotation with Q gates and `rz`. `rx(±π/2)`, `ry(±π/2)` and `sxdg` take one Q

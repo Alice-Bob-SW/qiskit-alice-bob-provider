@@ -105,7 +105,11 @@ _PREPARATIONS: Dict[str, Tuple[str, bool]] = {
     'l': ('y', True),
 }
 
-_MEASUREMENTS = {'measure_x': 'mx', 'measure_y': 'my'}
+_MEASUREMENTS = {
+    'measure_x': 'mx',
+    'measure_x_destructive': 'mx_destructive',
+    'measure_y': 'my',
+}
 
 
 def circuit_to_qir(circuit: QuantumCircuit) -> str:

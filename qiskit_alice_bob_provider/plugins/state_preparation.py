@@ -26,6 +26,7 @@ from qiskit.circuit.library import Initialize, RZGate, SGate, SXGate, XGate
 from qiskit.dagcircuit import DAGCircuit, DAGInNode, DAGOpNode
 from qiskit.passmanager import ConditionalController
 from qiskit.transpiler import (
+    AnalysisPass,
     CouplingMap,
     PassManager,
     PassManagerConfig,
@@ -47,6 +48,8 @@ from qiskit.transpiler.preset_passmanagers.common import (
     generate_embed_passmanager,
 )
 from qiskit.transpiler.preset_passmanagers.plugin import PassManagerStagePlugin
+
+from ..custom_instructions import MeasureXDestructive
 
 
 def _reset_prep() -> Instruction:
@@ -241,6 +244,9 @@ def _xy_lowering(
     form."""
     if node.name == 'measure_x':
         return ('measure_x',), [SGate(), SXGate(), Measure()], 0.0
+    if node.name == 'measure_x_destructive':
+        natives = ('measure_x_destructive', 'measure_x')
+        return natives, [SGate(), SXGate(), Measure()], 0.0
     if node.name == 'measure_y':
         return ('measure_y',), [SXGate(), Measure()], 0.0
     if node.name == 'initialize':
@@ -331,6 +337,9 @@ class LowerXYBasisPass(TransformationPass):
     `ry(±π/2)` is one Q gate between two `rz`, and `ry(π)` is an `x` and an
     `rz(π)`. An angle counts modulo 2π, and any other angle takes two Q
     gates. A target that has the rotation or `rx` keeps it.
+
+    On a target that has `measure_x_destructive` and not `measure_x`,
+    `measure_x` becomes `measure_x_destructive`, with no Q gate.
     """
 
     def __init__(self, target: Target):
@@ -347,6 +356,11 @@ class LowerXYBasisPass(TransformationPass):
             ):
                 continue
             _, form, phase = lowering
+            if (
+                node.name == 'measure_x'
+                and 'measure_x_destructive' in self._target
+            ):
+                form = [MeasureXDestructive()]
             new_dag = DAGCircuit()
             new_dag.add_qubits(node.qargs)
             new_dag.add_clbits(node.cargs)
@@ -359,6 +373,37 @@ class LowerXYBasisPass(TransformationPass):
                 )
             dag.substitute_node_with_dag(node, new_dag)
         return dag
+
+
+class RefuseAfterDestructiveMeasurementPass(AnalysisPass):
+    """Raises TranspilerError if an operation follows a destructive
+    measurement on a qubit.
+
+    A destructive measurement has a name that ends with `_destructive`. It
+    leaves the qubit with no state, so only a preparation or a delay can
+    follow it.
+    """
+
+    def run(self, dag: DAGCircuit) -> None:
+        preparations = {'reset', 'initialize', 'state_preparation'}
+        measured: dict[Qubit, str] = {}
+        for node in dag.topological_op_nodes():
+            for qubit in node.qargs:
+                if qubit not in measured:
+                    continue
+                if node.name in preparations:
+                    del measured[qubit]
+                elif node.name not in {'delay', 'barrier'}:
+                    raise TranspilerError(
+                        f'The {node.name} on physical qubit '
+                        f'{dag.find_bit(qubit).index} follows the '
+                        f'destructive measurement {measured[qubit]}. After '
+                        'a destructive measurement, a qubit has no state: '
+                        'only a preparation or a delay can follow.'
+                    )
+            if node.name.endswith('_destructive'):
+                for qubit in node.qargs:
+                    measured[qubit] = node.name
 
 
 class ReverseCnotPass(TransformationPass):
@@ -424,6 +469,7 @@ class StatePreparationPlugin(PassManagerStagePlugin):
       map.
     - Apply a layout embedding from the target's coupling map if the circuit
       has no layout.
+    - Refuse an operation that follows a destructive measurement.
     """
 
     def pass_manager(
@@ -553,4 +599,5 @@ class StatePreparationPlugin(PassManagerStagePlugin):
                 condition=lambda props: props['layout'] is None,
             )
         )
+        custom_pm.append(RefuseAfterDestructiveMeasurementPass())
         return custom_pm

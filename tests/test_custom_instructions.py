@@ -3,7 +3,11 @@ from qiskit import QuantumCircuit, transpile
 from qiskit_aer import AerSimulator
 
 from qiskit_alice_bob_provider import AliceBobLocalProvider
-from qiskit_alice_bob_provider.custom_instructions import MeasureX, MeasureY
+from qiskit_alice_bob_provider.custom_instructions import (
+    MeasureX,
+    MeasureXDestructive,
+    MeasureY,
+)
 
 OPTIMIZATION_LEVELS = [0, 1, 2, 3]
 
@@ -48,6 +52,28 @@ def test_measure_x_measures_in_x_basis_on_aer(
     assert result.get_counts() == {outcome: 100}
 
 
+def test_measure_x_destructive_method_appends_the_instruction() -> None:
+    circ = QuantumCircuit(2, 2)
+    circ.measure_x_destructive(1, 0)
+    (inst,) = circ.data
+    assert isinstance(inst.operation, MeasureXDestructive)
+    assert inst.operation.name == 'measure_x_destructive'
+    assert circ.find_bit(inst.qubits[0]).index == 1
+    assert circ.find_bit(inst.clbits[0]).index == 0
+
+
+@pytest.mark.parametrize('state,outcome', [('+', '0'), ('-', '1')])
+def test_measure_x_destructive_measures_in_x_basis_on_aer(
+    state: str, outcome: str
+) -> None:
+    circ = QuantumCircuit(1, 1)
+    circ.initialize(state, 0)
+    circ.measure_x_destructive(0, 0)
+    backend = AerSimulator()
+    result = backend.run(transpile(circ, backend), shots=100).result()
+    assert result.get_counts() == {outcome: 100}
+
+
 def test_measure_y_method_appends_measure_y() -> None:
     circ = QuantumCircuit(2, 2)
     circ.measure_y(1, 0)
@@ -82,6 +108,20 @@ def test_measure_x_is_kept_when_target_supports_it(
     assert ops['measure_x'] == 1
     assert 'h' not in ops
     assert 'measure' not in ops
+
+
+@pytest.mark.parametrize('optimization_level', OPTIMIZATION_LEVELS)
+def test_measure_x_destructive_runs_as_measure_x_on_a_target_without_it(
+    optimization_level: int,
+) -> None:
+    circ = QuantumCircuit(1, 1)
+    circ.initialize('+', 0)
+    circ.measure_x_destructive(0, 0)
+    ops = transpile(
+        circ, _physical_cats_backend(), optimization_level=optimization_level
+    ).count_ops()
+    assert ops['measure_x'] == 1
+    assert 'measure_x_destructive' not in ops
 
 
 @pytest.mark.parametrize('optimization_level', OPTIMIZATION_LEVELS)

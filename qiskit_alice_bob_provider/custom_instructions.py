@@ -39,6 +39,25 @@ def _measure_x(
     return self.append(MeasureX(), [qubit], [cbit])
 
 
+class MeasureXDestructive(Instruction):
+    """Quantum measurement in the X basis that leaves the qubit with no
+    state. Only a preparation can follow it on the qubit.
+
+    A target with no destructive X measurement runs it as a `measure_x`.
+    """
+
+    def __init__(self, label: Optional[str] = None):
+        super().__init__('measure_x_destructive', 1, 1, [], label=label)
+        self._definition = QuantumCircuit(1, 1, name='measure_x_destructive')
+        self._definition.append(MeasureX(), [0], [0])
+
+
+def _measure_x_destructive(
+    self: QuantumCircuit, qubit: QubitSpecifier, cbit: ClbitSpecifier
+) -> InstructionSet:
+    return self.append(MeasureXDestructive(), [qubit], [cbit])
+
+
 class MeasureY(Instruction):
     """Quantum measurement in the Y basis."""
 
@@ -59,9 +78,10 @@ def _measure_y(
     return self.append(MeasureY(), [qubit], [cbit])
 
 
-# Patching the QuantumCircuit class to add `measure_x` and `measure_y`
-# methods.
+# Patching the QuantumCircuit class to add `measure_x`,
+# `measure_x_destructive` and `measure_y` methods.
 QuantumCircuit.measure_x = _measure_x
+QuantumCircuit.measure_x_destructive = _measure_x_destructive
 QuantumCircuit.measure_y = _measure_y
 
 

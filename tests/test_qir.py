@@ -33,6 +33,12 @@ def test_measure_x_emits_mx() -> None:
     assert _call('mx', Q0, R0) in circuit_to_qir(c)
 
 
+def test_measure_x_destructive_emits_mx_destructive() -> None:
+    c = QuantumCircuit(1, 1)
+    c.measure_x_destructive(0, 0)
+    assert _call('mx_destructive', Q0, R0) in circuit_to_qir(c)
+
+
 def test_measure_y_emits_my() -> None:
     c = QuantumCircuit(1, 1)
     c.measure_y(0, 0)

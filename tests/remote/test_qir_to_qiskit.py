@@ -1,3 +1,4 @@
+import warnings
 from typing import Dict
 
 import pytest
@@ -41,3 +42,19 @@ def test_signature_without_arguments(all_instructions_target: Dict) -> None:
 def test_delay_is_in_nanoseconds(single_cat_target: Dict) -> None:
     target = ab_target_to_qiskit_target(single_cat_target)
     assert target.operation_from_name('delay').unit == 'ns'
+
+
+def test_destructive_x_measurement_is_a_known_signature(
+    helium_target: Dict,
+) -> None:
+    helium_target['instructions'].append(
+        {
+            'signature': (
+                '__quantum__qis__mx_destructive__body:void (%Qubit*, %Result*)'
+            )
+        }
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        target = ab_target_to_qiskit_target(helium_target)
+    assert 'measure_x_destructive' in target.operation_names
