@@ -92,6 +92,8 @@ NANOSECONDS_PER_UNIT = {
 # 1.001 us gives 1000.9999999999999 ns.
 FLOAT_NOISE_NS = 1e-6
 
+QIR_MAJOR_VERSION = 2
+
 _LONGEST_DELAY_NS = 2**63 - 1
 
 _PREPARATIONS: Dict[str, Tuple[str, bool]] = {
@@ -127,7 +129,9 @@ def circuit_to_qir(circuit: QuantumCircuit) -> str:
             f'The parameters {names} are not bound. Bind them with '
             '`assign_parameters` before the conversion to QIR.'
         )
-    module = pyqir.qir_module(Context(), circuit.name)
+    module = pyqir.qir_module(
+        Context(), circuit.name, qir_major_version=QIR_MAJOR_VERSION
+    )
     _Emitter(module, circuit).emit()
     error = module.verify()
     if error is not None:
