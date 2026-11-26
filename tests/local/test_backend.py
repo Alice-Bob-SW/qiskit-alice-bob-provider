@@ -36,6 +36,14 @@ def _assert_many_initializes(
         assert initialize.operation.params[0] == expected[qubit]
 
 
+def test_job_keeps_the_circuits_of_the_run() -> None:
+    circ = QuantumCircuit(1, 1)
+    circ.initialize('+')
+    circ.measure_x(0, 0)
+    job = ProcessorSimulator(PhysicalCatProcessor()).run(circ, shots=1)
+    assert job.circuits()[0] is circ
+
+
 def test_set_execution_backend_options() -> None:
     circ = QuantumCircuit(1, 1)
     circ.initialize('+')

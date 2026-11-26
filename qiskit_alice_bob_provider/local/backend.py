@@ -175,7 +175,7 @@ class ProcessorSimulator(BackendV2):
 
         # The noise of a `measure_x_destructive` is the noise of the
         # `measure_x` that it holds.
-        circuits = [
+        opened = [
             c.decompose(
                 gates_to_decompose=[
                     'measure_x_destructive',
@@ -187,7 +187,7 @@ class ProcessorSimulator(BackendV2):
 
         # This step inserts all the quantum errors Kraus maps into the
         # circuits.
-        noisy_circuits = self._noise_pass_manager.run(circuits)
+        noisy_circuits = self._noise_pass_manager.run(opened)
 
         # Instructions that cannot be simulated remain in the circuit after
         # the previous step. For example: Initialize(+), MeasureX().
