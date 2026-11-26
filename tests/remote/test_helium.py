@@ -428,16 +428,43 @@ def _aer_counts(circuit: QuantumCircuit) -> Dict[str, int]:
     return job.result().get_counts()
 
 
-@pytest.mark.parametrize('level', [0, 1, 2, 3])
-@pytest.mark.parametrize('states', ['-+-', '+--', '--+'])
-def test_routing_can_cross_a_qubit_with_a_final_x_measurement(
-    helium_target: Dict, requests_mock: Mocker, states: str, level: int
-) -> None:
+def _routed_circuit(states: str, barrier: bool) -> QuantumCircuit:
     c = QuantumCircuit(3, 3)
     c.initialize(states)
     c.cx(0, 2)
+    if barrier:
+        c.barrier()
     for qubit in range(3):
         c.measure_x(qubit, qubit)
+    return c
+
+
+def test_routing_swap_after_a_destructive_measurement_is_refused(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    backend = _destructive_x_backend(helium_target, requests_mock)
+    with pytest.raises(
+        TranspilerError,
+        match=(
+            'The swap on physical qubit 1 follows the destructive '
+            'measurement measure_x_destructive.*put a barrier on all the '
+            'qubits before the measurements'
+        ),
+    ):
+        transpile(
+            _routed_circuit('-+-', barrier=False),
+            backend,
+            optimization_level=0,
+            layout_method='trivial',
+        )
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+@pytest.mark.parametrize('states', ['-+-', '+--', '--+'])
+def test_barrier_keeps_the_routing_before_the_final_x_measurements(
+    helium_target: Dict, requests_mock: Mocker, states: str, level: int
+) -> None:
+    c = _routed_circuit(states, barrier=True)
     transpiled = transpile(
         c,
         _destructive_x_backend(helium_target, requests_mock),
@@ -450,23 +477,31 @@ def test_routing_can_cross_a_qubit_with_a_final_x_measurement(
     assert _aer_counts(transpiled) == expected
 
 
-def test_swap_after_a_destructive_measurement_moves_before_it(
+def test_swap_after_a_destructive_measurement_is_refused(
     helium_target: Dict, requests_mock: Mocker
 ) -> None:
     c = QuantumCircuit(2, 2)
-    c.initialize('1-')
     c.measure_x_destructive(0, 0)
     c.swap(0, 1)
     c.measure(0, 1)
-    transpiled = transpile(
-        c,
-        _destructive_x_backend(helium_target, requests_mock),
-        optimization_level=0,
-    )
-    assert [i.name for i in _on_qubit(transpiled, 1)][-1] == (
-        'measure_x_destructive'
-    )
-    assert _aer_counts(transpiled) == _aer_counts(c) == {'11': 20}
+    backend = _destructive_x_backend(helium_target, requests_mock)
+    with pytest.raises(
+        TranspilerError, match='The swap on physical qubit 0 follows'
+    ):
+        transpile(c, backend, optimization_level=0)
+
+
+def test_refusal_names_the_measured_qubit_of_a_two_qubit_gate(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    c = QuantumCircuit(2, 1)
+    c.measure_x_destructive(1, 0)
+    c.cx(0, 1)
+    backend = _destructive_x_backend(helium_target, requests_mock)
+    with pytest.raises(
+        TranspilerError, match='The cx on physical qubit 1 follows'
+    ):
+        transpile(c, backend, optimization_level=0)
 
 
 def test_measure_x_destructive_runs_as_the_announced_measure_x(
@@ -503,21 +538,6 @@ def test_measure_x_is_kept_on_a_target_with_both_x_measurements(
         'initialize',
         'measure_x',
     ]
-
-
-def test_destructive_measurement_keeps_its_place_among_writes_to_a_bit(
-    helium_target: Dict, requests_mock: Mocker
-) -> None:
-    c = QuantumCircuit(2, 1)
-    c.initialize('1+')
-    c.measure_x_destructive(0, 0)
-    c.measure(1, 0)
-    transpiled = transpile(
-        c,
-        _destructive_x_backend(helium_target, requests_mock),
-        optimization_level=0,
-    )
-    assert _aer_counts(transpiled) == _aer_counts(c) == {'1': 20}
 
 
 def test_measure_x_is_destructive_on_a_target_without_q(

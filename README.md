@@ -100,7 +100,20 @@ measurement, `measure_x` becomes `measure_x_destructive`, with no Q gate. You
 can also write `circ.measure_x_destructive(qubit, clbit)`, on each backend.
 After a `measure_x_destructive` the qubit has no state. The transpilation
 refuses each later operation on that qubit, except an `initialize`, a `reset`
-or a `delay`. A SWAP that follows the measurement moves before it.
+or a `delay`.
+
+The routing of Qiskit can add a SWAP on a qubit after its measurement, for a
+gate between two qubits that are not neighbours. The transpilation refuses this
+SWAP also. To prevent it, put a barrier on all the qubits before the final
+measurements:
+
+```python
+circ.cx(0, 2)
+circ.barrier()
+circ.measure_x(0, 0)
+circ.measure_x(1, 1)
+circ.measure_x(2, 2)
+```
 
 A Q gate (`sx`) breaks the noise bias of a cat qubit: it turns phase flips into
 bit flips. At optimization level 0, the transpilation writes each X or Y
