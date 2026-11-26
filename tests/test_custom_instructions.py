@@ -1,5 +1,6 @@
 import pytest
 from qiskit import QuantumCircuit, transpile
+from qiskit.transpiler.exceptions import TranspilerError
 from qiskit_aer import AerSimulator
 
 from qiskit_alice_bob_provider import AliceBobLocalProvider
@@ -122,6 +123,24 @@ def test_measure_x_destructive_runs_as_measure_x_on_a_target_without_it(
     ).count_ops()
     assert ops['measure_x'] == 1
     assert 'measure_x_destructive' not in ops
+
+
+@pytest.mark.parametrize('optimization_level', OPTIMIZATION_LEVELS)
+def test_gate_after_measure_x_destructive_is_refused_on_a_local_backend(
+    optimization_level: int,
+) -> None:
+    circ = QuantumCircuit(1, 2)
+    circ.measure_x_destructive(0, 0)
+    circ.x(0)
+    circ.measure(0, 1)
+    with pytest.raises(
+        TranspilerError, match='follows the destructive measurement'
+    ):
+        transpile(
+            circ,
+            _physical_cats_backend(),
+            optimization_level=optimization_level,
+        )
 
 
 @pytest.mark.parametrize('optimization_level', OPTIMIZATION_LEVELS)

@@ -25,6 +25,7 @@ from qiskit.circuit.library import Initialize, SXGate
 from qiskit.quantum_info import Operator, Statevector
 from qiskit.transpiler import PassManager
 from qiskit.transpiler.exceptions import TranspilerError
+from qiskit_aer import AerSimulator
 from requests_mock.mocker import Mocker
 
 from qiskit_alice_bob_provider.plugins.state_preparation import (
@@ -325,8 +326,9 @@ def test_refusal_names_the_qubit_of_the_destructive_measurement(
         (lambda c: c.measure(0, 1), 'measure'),
         (lambda c: c.measure_x_destructive(0, 1), 'measure_x_destructive'),
         (lambda c: c.cx(0, 1), 'cx'),
+        (lambda c: c.prepare_state('1', 0), 'state_preparation'),
     ],
-    ids=['measure', 'measure_x_destructive', 'cx'],
+    ids=['measure', 'measure_x_destructive', 'cx', 'prepare_state'],
 )
 def test_each_operation_after_a_destructive_measurement_is_refused(
     helium_target: Dict,
@@ -386,6 +388,158 @@ def test_reset_can_follow_a_destructive_measurement(
         optimization_level=0,
     )
     assert transpiled.count_ops()['measure_x_destructive'] == 1
+
+
+def test_operation_inside_a_custom_instruction_is_refused(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    block = QuantumCircuit(1, 1, name='block')
+    block.measure_x_destructive(0, 0)
+    block.x(0)
+    c = QuantumCircuit(1, 1)
+    c.append(block.to_instruction(), [0], [0])
+    backend = _destructive_x_backend(helium_target, requests_mock)
+    with pytest.raises(
+        TranspilerError, match='follows the destructive measurement'
+    ):
+        transpile(c, backend, optimization_level=0)
+
+
+def test_gate_after_measure_x_destructive_is_refused_without_the_native_one(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    c = QuantumCircuit(1, 2)
+    c.measure_x_destructive(0, 0)
+    c.x(0)
+    c.measure(0, 1)
+    backend = _helium_backend(helium_target, requests_mock)
+    with pytest.raises(
+        TranspilerError,
+        match='The x on physical qubit 0 follows the destructive measurement',
+    ):
+        transpile(c, backend, optimization_level=0)
+
+
+def _aer_counts(circuit: QuantumCircuit) -> Dict[str, int]:
+    backend = AerSimulator()
+    job = backend.run(
+        transpile(circuit, backend, optimization_level=0), shots=20
+    )
+    return job.result().get_counts()
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+@pytest.mark.parametrize('states', ['-+-', '+--', '--+'])
+def test_routing_can_cross_a_qubit_with_a_final_x_measurement(
+    helium_target: Dict, requests_mock: Mocker, states: str, level: int
+) -> None:
+    c = QuantumCircuit(3, 3)
+    c.initialize(states)
+    c.cx(0, 2)
+    for qubit in range(3):
+        c.measure_x(qubit, qubit)
+    transpiled = transpile(
+        c,
+        _destructive_x_backend(helium_target, requests_mock),
+        optimization_level=level,
+        layout_method='trivial',
+    )
+    assert transpiled.count_ops()['measure_x_destructive'] == 3
+    expected = _aer_counts(c)
+    assert len(expected) == 1
+    assert _aer_counts(transpiled) == expected
+
+
+def test_swap_after_a_destructive_measurement_moves_before_it(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    c = QuantumCircuit(2, 2)
+    c.initialize('1-')
+    c.measure_x_destructive(0, 0)
+    c.swap(0, 1)
+    c.measure(0, 1)
+    transpiled = transpile(
+        c,
+        _destructive_x_backend(helium_target, requests_mock),
+        optimization_level=0,
+    )
+    assert [i.name for i in _on_qubit(transpiled, 1)][-1] == (
+        'measure_x_destructive'
+    )
+    assert _aer_counts(transpiled) == _aer_counts(c) == {'11': 20}
+
+
+def test_measure_x_destructive_runs_as_the_announced_measure_x(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    helium_target['instructions'].append(
+        {'signature': '__quantum__qis__mx__body:void (%Qubit*, %Result*)'}
+    )
+    c = QuantumCircuit(1, 1)
+    c.measure_x_destructive(0, 0)
+    transpiled = transpile(
+        c, _helium_backend(helium_target, requests_mock), optimization_level=0
+    )
+    assert [i.operation.name for i in transpiled.data] == [
+        'initialize',
+        'measure_x',
+    ]
+
+
+def test_measure_x_is_kept_on_a_target_with_both_x_measurements(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    helium_target['instructions'].append(
+        {'signature': '__quantum__qis__mx__body:void (%Qubit*, %Result*)'}
+    )
+    c = QuantumCircuit(1, 1)
+    c.measure_x(0, 0)
+    transpiled = transpile(
+        c,
+        _destructive_x_backend(helium_target, requests_mock),
+        optimization_level=0,
+    )
+    assert [i.operation.name for i in transpiled.data] == [
+        'initialize',
+        'measure_x',
+    ]
+
+
+def test_destructive_measurement_keeps_its_place_among_writes_to_a_bit(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    c = QuantumCircuit(2, 1)
+    c.initialize('1+')
+    c.measure_x_destructive(0, 0)
+    c.measure(1, 0)
+    transpiled = transpile(
+        c,
+        _destructive_x_backend(helium_target, requests_mock),
+        optimization_level=0,
+    )
+    assert _aer_counts(transpiled) == _aer_counts(c) == {'1': 20}
+
+
+def test_measure_x_is_destructive_on_a_target_without_q(
+    h_t_target: Dict, requests_mock: Mocker
+) -> None:
+    h_t_target['instructions'] += [
+        {'signature': '__quantum__qis__prepare_z__body:void (i1, %Qubit*)'},
+        {
+            'signature': (
+                '__quantum__qis__mx_destructive__body:void (%Qubit*, %Result*)'
+            )
+        },
+    ]
+    c = QuantumCircuit(1, 1)
+    c.measure_x(0, 0)
+    transpiled = transpile(
+        c, _helium_backend(h_t_target, requests_mock), optimization_level=0
+    )
+    assert [i.operation.name for i in transpiled.data] == [
+        'initialize',
+        'measure_x_destructive',
+    ]
 
 
 @pytest.mark.parametrize('level', [0, 1, 2, 3])

@@ -20,7 +20,7 @@ from copy import deepcopy
 from typing import Any, Callable, List, Optional, Tuple
 
 import numpy as np
-from qiskit.circuit import Instruction, Measure, Qubit, Reset
+from qiskit.circuit import Clbit, Instruction, Measure, Qubit, Reset
 from qiskit.circuit.equivalence_library import SessionEquivalenceLibrary
 from qiskit.circuit.library import Initialize, RZGate, SGate, SXGate, XGate
 from qiskit.dagcircuit import DAGCircuit, DAGInNode, DAGOpNode
@@ -337,9 +337,6 @@ class LowerXYBasisPass(TransformationPass):
     `ry(±π/2)` is one Q gate between two `rz`, and `ry(π)` is an `x` and an
     `rz(π)`. An angle counts modulo 2π, and any other angle takes two Q
     gates. A target that has the rotation or `rx` keeps it.
-
-    On a target that has `measure_x_destructive` and not `measure_x`,
-    `measure_x` becomes `measure_x_destructive`, with no Q gate.
     """
 
     def __init__(self, target: Target):
@@ -356,11 +353,6 @@ class LowerXYBasisPass(TransformationPass):
             ):
                 continue
             _, form, phase = lowering
-            if (
-                node.name == 'measure_x'
-                and 'measure_x_destructive' in self._target
-            ):
-                form = [MeasureXDestructive()]
             new_dag = DAGCircuit()
             new_dag.add_qubits(node.qargs)
             new_dag.add_clbits(node.cargs)
@@ -375,6 +367,71 @@ class LowerXYBasisPass(TransformationPass):
         return dag
 
 
+class DeferDestructiveMeasurementPass(TransformationPass):
+    """Makes each destructive measurement the last operation of its qubit
+    when only SWAPs follow it.
+
+    On a target that has `measure_x_destructive` and not `measure_x`,
+    `measure_x` becomes `measure_x_destructive`.
+
+    A SWAP that follows a destructive measurement moves before it, and the
+    measurement goes to the other qubit of the SWAP: the result is the same,
+    and no operation acts on a qubit with no state. The routing adds such a
+    SWAP when it crosses a qubit that is already measured.
+    """
+
+    def __init__(self, target: Target):
+        super().__init__()
+        self._target = target
+
+    def run(self, dag: DAGCircuit) -> DAGCircuit:
+        renames_measure_x = (
+            'measure_x_destructive' in self._target
+            and 'measure_x' not in self._target
+        )
+
+        def measurement(node: DAGOpNode) -> Optional[Instruction]:
+            if renames_measure_x and node.name == 'measure_x':
+                return MeasureXDestructive()
+            return node.op if node.name.endswith('_destructive') else None
+
+        if not any(measurement(node) for node in dag.op_nodes()):
+            return dag
+        new_dag = dag.copy_empty_like()
+        waiting: dict[Qubit, Tuple[Instruction, Tuple[Clbit, ...]]] = {}
+
+        def apply_waiting(qubit: Qubit) -> None:
+            operation, clbits = waiting.pop(qubit)
+            new_dag.apply_operation_back(operation, (qubit,), clbits)
+
+        for node in dag.topological_op_nodes():
+            operation = measurement(node)
+            if operation is not None:
+                (qubit,) = node.qargs
+                if qubit in waiting:
+                    apply_waiting(qubit)
+                waiting[qubit] = (operation, node.cargs)
+                continue
+            if node.name == 'swap':
+                first, second = node.qargs
+                moved = {
+                    other: waiting.pop(qubit)
+                    for qubit, other in ((first, second), (second, first))
+                    if qubit in waiting
+                }
+                waiting.update(moved)
+            else:
+                for qubit in list(waiting):
+                    if qubit in node.qargs or set(waiting[qubit][1]) & set(
+                        node.cargs
+                    ):
+                        apply_waiting(qubit)
+            new_dag.apply_operation_back(node.op, node.qargs, node.cargs)
+        for qubit in list(waiting):
+            apply_waiting(qubit)
+        return new_dag
+
+
 class RefuseAfterDestructiveMeasurementPass(AnalysisPass):
     """Raises TranspilerError if an operation follows a destructive
     measurement on a qubit.
@@ -385,7 +442,7 @@ class RefuseAfterDestructiveMeasurementPass(AnalysisPass):
     """
 
     def run(self, dag: DAGCircuit) -> None:
-        preparations = {'reset', 'initialize', 'state_preparation'}
+        preparations = {'reset', 'initialize'}
         measured: dict[Qubit, str] = {}
         for node in dag.topological_op_nodes():
             for qubit in node.qargs:
@@ -462,6 +519,8 @@ class StatePreparationPlugin(PassManagerStagePlugin):
     the extra operations:
     - Ensure all qubits are initialized with a known state among 0, 1, +, -.
     - Format and break down the initialize gates.
+    - Use the destructive X measurement of a target that has no other one,
+      and move a destructive measurement after the SWAPs that follow it.
     - Rewrite X and Y preparations, measurements and rotations into Z ones
       and Q gates on a target with Q that does not announce them.
     - Ensure we unroll custom gate definitions before applying synthesis.
@@ -481,6 +540,10 @@ class StatePreparationPlugin(PassManagerStagePlugin):
         custom_pm.append(EnsurePreparationPass(lambda: Initialize('0')))
         custom_pm.append(IntToLabelInitializePass())
         custom_pm.append(BreakDownInitializePass())
+        custom_pm.append(
+            DeferDestructiveMeasurementPass(pass_manager_config.target)
+        )
+        custom_pm.append(RefuseAfterDestructiveMeasurementPass())
         custom_pm.append(LowerXYBasisPass(pass_manager_config.target))
 
         # Can probably be removed (replaced by HighLevelSynthesis?)
