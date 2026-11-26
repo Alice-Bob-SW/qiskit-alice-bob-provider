@@ -85,3 +85,15 @@ def test_bad_instruction_with_processor_type(
 ) -> None:
     with pytest.raises(ValueError):
         build_readout_noise_model(proc)
+
+
+def test_measure_x_destructive_runs_with_the_readout_error_of_measure_x() -> (
+    None
+):
+    backend = ProcessorSimulator(processor=ReadoutErrorProcessor())
+    circ = QuantumCircuit(2, 2)
+    circ.initialize('++')
+    circ.measure_x_destructive(0, 0)
+    circ.measure_x_destructive(1, 1)
+    counts = backend.run(circ, shots=1).result().get_counts()
+    assert counts.keys() == {'01'}

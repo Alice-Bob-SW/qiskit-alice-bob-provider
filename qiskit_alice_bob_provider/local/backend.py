@@ -173,6 +173,18 @@ class ProcessorSimulator(BackendV2):
         else:
             circuits = run_input
 
+        # The noise of a `measure_x_destructive` is the noise of the
+        # `measure_x` that it holds.
+        circuits = [
+            c.decompose(
+                gates_to_decompose=[
+                    'measure_x_destructive',
+                    *CONTROL_FLOW_OP_NAMES,
+                ]
+            )
+            for c in circuits
+        ]
+
         # This step inserts all the quantum errors Kraus maps into the
         # circuits.
         noisy_circuits = self._noise_pass_manager.run(circuits)
