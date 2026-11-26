@@ -184,6 +184,8 @@ def test_xy_preparation_gives_the_requested_state(
     [
         ('x', '+', '0'),
         ('x', '-', '1'),
+        ('x_destructive', '+', '0'),
+        ('x_destructive', '-', '1'),
         ('y', 'r', '0'),
         ('y', 'l', '1'),
     ],

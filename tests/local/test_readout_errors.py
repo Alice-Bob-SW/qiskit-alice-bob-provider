@@ -97,3 +97,14 @@ def test_measure_x_destructive_runs_with_the_readout_error_of_measure_x() -> (
     circ.measure_x_destructive(1, 1)
     counts = backend.run(circ, shots=1).result().get_counts()
     assert counts.keys() == {'01'}
+
+
+def test_measure_x_destructive_runs_inside_a_control_flow_block() -> None:
+    backend = ProcessorSimulator(processor=ReadoutErrorProcessor())
+    circ = QuantumCircuit(2, 2)
+    circ.initialize('++')
+    circ.measure_x(0, 0)
+    with circ.if_test((circ.clbits[0], 1)):
+        circ.measure_x_destructive(1, 1)
+    counts = backend.run(circ, shots=1).result().get_counts()
+    assert counts.keys() == {'01'}
