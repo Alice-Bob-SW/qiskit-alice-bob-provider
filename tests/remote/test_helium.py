@@ -20,6 +20,7 @@ from math import pi
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pytest
+from helium_bank import GATES
 from qiskit import QuantumCircuit, QuantumRegister, transpile
 from qiskit.circuit import Parameter
 from qiskit.circuit.library import Initialize, SXGate
@@ -1082,34 +1083,9 @@ def _unitary(circuit: QuantumCircuit) -> Operator:
     return Operator.from_circuit(gates)
 
 
-_GATES: List[Tuple[str, Callable[[QuantumCircuit], Any]]] = [
-    ('h', lambda c: c.h(0)),
-    ('s', lambda c: c.s(0)),
-    ('sdg', lambda c: c.sdg(0)),
-    ('t', lambda c: c.t(0)),
-    ('tdg', lambda c: c.tdg(0)),
-    ('x', lambda c: c.x(0)),
-    ('y', lambda c: c.y(0)),
-    ('z', lambda c: c.z(0)),
-    ('sx', lambda c: c.sx(0)),
-    ('sxdg', lambda c: c.sxdg(0)),
-    ('rx(0.3)', lambda c: c.rx(0.3, 0)),
-    ('rx(pi/2)', lambda c: c.rx(pi / 2, 0)),
-    ('rx(-pi/2)', lambda c: c.rx(-pi / 2, 0)),
-    ('rx(pi)', lambda c: c.rx(pi, 0)),
-    ('ry(0.3)', lambda c: c.ry(0.3, 0)),
-    ('rz(0.3)', lambda c: c.rz(0.3, 0)),
-    ('cx(1,0)', lambda c: c.cx(1, 0)),
-    ('cx(1,3)', lambda c: c.cx(1, 3)),
-    ('cz(0,1)', lambda c: c.cz(0, 1)),
-    ('cz(1,0)', lambda c: c.cz(1, 0)),
-    ('swap(1,0)', lambda c: c.swap(1, 0)),
-]
-
-
 @pytest.mark.parametrize('level', [0, 1, 2, 3])
 @pytest.mark.parametrize(
-    'build', [build for _, build in _GATES], ids=[name for name, _ in _GATES]
+    'build', [build for _, build in GATES], ids=[name for name, _ in GATES]
 )
 def test_translation_keeps_the_unitary(
     helium_target: Dict,
