@@ -22,14 +22,7 @@ from typing import Any, Callable, List, Optional, Tuple
 import numpy as np
 from qiskit.circuit import Instruction, Measure, Qubit, Reset
 from qiskit.circuit.equivalence_library import SessionEquivalenceLibrary
-from qiskit.circuit.library import (
-    Initialize,
-    RZGate,
-    SGate,
-    SwapGate,
-    SXGate,
-    XGate,
-)
+from qiskit.circuit.library import Initialize, RZGate, SGate, SXGate, XGate
 from qiskit.dagcircuit import DAGCircuit, DAGInNode, DAGOpNode
 from qiskit.passmanager import ConditionalController
 from qiskit.transpiler import (
@@ -451,7 +444,7 @@ class SwapDirectionPass(TransformationPass):
                 continue
             new_dag = DAGCircuit()
             new_dag.add_qubits(node.qargs)
-            new_dag.apply_operation_back(SwapGate(), qargs=node.qargs[::-1])
+            new_dag.apply_operation_back(node.op, qargs=node.qargs[::-1])
             dag.substitute_node_with_dag(node, new_dag)
         return dag
 

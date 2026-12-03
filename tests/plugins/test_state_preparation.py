@@ -1,10 +1,15 @@
-from typing import List
+from typing import List, Optional, Tuple
 
 import pytest
 from qiskit import QuantumCircuit
 from qiskit.circuit import ClassicalRegister, QuantumRegister
 from qiskit.circuit.library import Initialize
-from qiskit.transpiler import PassManager, PassManagerConfig, TranspilerError
+from qiskit.transpiler import (
+    CouplingMap,
+    PassManager,
+    PassManagerConfig,
+    TranspilerError,
+)
 
 from qiskit_alice_bob_provider.local import AliceBobLocalProvider
 from qiskit_alice_bob_provider.plugins.state_preparation import (
@@ -12,6 +17,7 @@ from qiskit_alice_bob_provider.plugins.state_preparation import (
     EnsurePreparationPass,
     IntToLabelInitializePass,
     StatePreparationPlugin,
+    SwapDirectionPass,
 )
 
 
@@ -170,3 +176,33 @@ def test_unroll_custom_definitions() -> None:
     transpiled = pm.run(circ)
     _assert_gate_in_circuit(transpiled, 'h')
     _assert_gate_in_circuit(transpiled, 'cx')
+
+
+@pytest.mark.parametrize(
+    'edges, qubits, expected',
+    [
+        ([(0, 1)], (1, 0), (0, 1)),
+        ([(0, 1)], (0, 1), (0, 1)),
+        ([(0, 1), (1, 0)], (1, 0), (1, 0)),
+        ([(0, 2), (2, 1)], (1, 0), (1, 0)),
+        (None, (1, 0), (1, 0)),
+    ],
+    ids=['against', 'along', 'both directions', 'not wired', 'no map'],
+)
+def test_swap_direction(
+    edges: Optional[List[Tuple[int, int]]],
+    qubits: Tuple[int, int],
+    expected: Tuple[int, int],
+) -> None:
+    coupling_map = CouplingMap(edges) if edges else None
+    circ = QuantumCircuit(3)
+    circ.h(2)
+    circ.swap(*qubits)
+    transpiled = PassManager([SwapDirectionPass(coupling_map)]).run(circ)
+    swaps = [
+        tuple(transpiled.find_bit(qubit).index for qubit in instruction.qubits)
+        for instruction in transpiled.data
+        if instruction.name == 'swap'
+    ]
+    assert swaps == [expected]
+    assert transpiled.count_ops() == {'h': 1, 'swap': 1}

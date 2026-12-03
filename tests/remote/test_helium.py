@@ -973,7 +973,25 @@ def test_swap_reverses_one_cx(
         )
     ops = transpiled.count_ops()
     assert (ops['cx'], ops['sx']) == (3, 4)
-    assert _unitary(transpiled).equiv(Operator(c))
+    assert _unitary(transpiled) == Operator(c)
+
+
+@pytest.mark.parametrize('seed', [0, 1, 2])
+def test_swap_from_the_routing_reverses_one_cx(
+    helium_target: Dict, requests_mock: Mocker, seed: int
+) -> None:
+    c = QuantumCircuit(18)
+    c.swap(0, 2)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        transpiled = transpile(
+            c,
+            _helium_backend(helium_target, requests_mock),
+            optimization_level=0,
+            seed_transpiler=seed,
+        )
+    ops = transpiled.count_ops()
+    assert (ops['cx'], ops['sx']) == (6, 8)
 
 
 @pytest.mark.parametrize('level', [0, 1, 2, 3])
