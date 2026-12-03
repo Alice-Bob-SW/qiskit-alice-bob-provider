@@ -28,6 +28,7 @@ from qiskit.passmanager import ConditionalController
 from qiskit.transpiler import (
     AnalysisPass,
     CouplingMap,
+    Layout,
     PassManager,
     PassManagerConfig,
     Target,
@@ -38,6 +39,7 @@ from qiskit.transpiler.basepasses import BasePass
 from qiskit.transpiler.passes import (
     BasisTranslator,
     CheckGateDirection,
+    CheckMap,
     GateDirection,
     HighLevelSynthesis,
     TrivialLayout,
@@ -135,6 +137,54 @@ class EnsurePreparationPass(TransformationPass):
                 )
                 dag.substitute_node_with_dag(successor, new_dag)
         return dag
+
+
+class IdentityLayoutPass(TransformationPass):
+    """Puts each qubit of the circuit on the physical qubit with the same
+    index, if the circuit then needs no SWAP.
+
+    The layout stage of Qiskit runs before the translation stage, and it can
+    choose another layout. This pass replaces that layout. It does nothing if
+    the routing moved a qubit.
+    """
+
+    def __init__(self, coupling_map: CouplingMap):
+        super().__init__()
+        self._check_map = CheckMap(coupling_map)
+
+    def run(self, dag: DAGCircuit) -> DAGCircuit:
+        layout = self.property_set['layout']
+        indices = self.property_set['original_qubit_indices']
+        if (
+            layout is None
+            or indices is None
+            or self.property_set['final_layout'] is not None
+        ):
+            return dag
+        physical = layout.get_virtual_bits()
+        target = {physical[bit]: index for bit, index in indices.items()}
+        if all(old == new for old, new in target.items()):
+            return dag
+        unused = iter(
+            sorted(set(range(dag.num_qubits())) - set(target.values()))
+        )
+        for old in range(dag.num_qubits()):
+            if old not in target:
+                target[old] = next(unused)
+        moved = dag.copy_empty_like()
+        for node in dag.topological_op_nodes():
+            qargs = [
+                dag.qubits[target[dag.find_bit(qubit).index]]
+                for qubit in node.qargs
+            ]
+            moved.apply_operation_back(node.op, qargs=qargs, cargs=node.cargs)
+        self._check_map.run(moved)
+        if not self._check_map.property_set['is_swap_mapped']:
+            return dag
+        self.property_set['layout'] = Layout(
+            {target[old]: bit for bit, old in physical.items()}
+        )
+        return moved
 
 
 class IntToLabelInitializePass(TransformationPass):
@@ -503,6 +553,8 @@ class ReverseCnotPass(TransformationPass):
 class StatePreparationPlugin(PassManagerStagePlugin):
     """A translation plugin built on top of the base translator plugin with
     the extra operations:
+    - Put each qubit of the circuit on the physical qubit with the same index
+      if the circuit then needs no SWAP and the user gave no initial layout.
     - Ensure all qubits are initialized with a known state among 0, 1, +, -.
     - Format and break down the initialize gates.
     - Use the destructive X measurement of a target that has no other one.
@@ -524,6 +576,13 @@ class StatePreparationPlugin(PassManagerStagePlugin):
         optimization_level=None,
     ) -> PassManager:
         custom_pm = PassManager()
+        if (
+            pass_manager_config.coupling_map is not None
+            and pass_manager_config.initial_layout is None
+        ):
+            custom_pm.append(
+                IdentityLayoutPass(pass_manager_config.coupling_map)
+            )
         custom_pm.append(EnsurePreparationPass(lambda: Initialize('0')))
         custom_pm.append(IntToLabelInitializePass())
         custom_pm.append(BreakDownInitializePass())

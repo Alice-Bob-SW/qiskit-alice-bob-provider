@@ -115,6 +115,11 @@ circ.measure_x(1, 1)
 circ.measure_x(2, 2)
 ```
 
+The transpilation puts qubit i of the circuit on qubit i of the backend if
+the circuit then needs no SWAP, at each optimization level. If the circuit
+needs a SWAP, Qiskit can choose another layout at levels 1 to 3. An
+`initial_layout` that you give to `transpile` is always used.
+
 A Q gate (`sx`) breaks the noise bias of a cat qubit: it turns phase flips into
 bit flips. At optimization level 0, the transpilation writes each X or Y
 rotation with Q gates and `rz`. `rx(±π/2)`, `ry(±π/2)` and `sxdg` take one Q

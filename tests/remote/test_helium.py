@@ -1124,3 +1124,128 @@ def test_rotation_inside_a_custom_gate_has_its_native_form(
         c, _helium_backend(helium_target, requests_mock), optimization_level=0
     )
     assert _wire(transpiled, 0) == [_SX]
+
+
+def _physical_qubits(circuit: QuantumCircuit) -> List[int]:
+    """The physical qubit of each qubit of the circuit before transpilation."""
+    return circuit.layout.initial_index_layout(filter_ancillas=True)
+
+
+def _reversed_cx_on_5_and_4(c: QuantumCircuit) -> None:
+    c.h(5)
+    c.cx(5, 4)
+
+
+def _line_from_3_to_6(c: QuantumCircuit) -> None:
+    c.cx(4, 3)
+    c.cx(4, 5)
+    c.cx(6, 5)
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+@pytest.mark.parametrize(
+    'build',
+    [
+        lambda c: c.sx(5),
+        lambda c: c.cx(4, 5),
+        _reversed_cx_on_5_and_4,
+        _line_from_3_to_6,
+    ],
+    ids=['sx(5)', 'cx(4,5)', 'h(5);cx(5,4)', 'line'],
+)
+def test_circuit_that_needs_no_swap_keeps_its_qubits(
+    helium_target: Dict,
+    requests_mock: Mocker,
+    build: Callable[[QuantumCircuit], Any],
+    level: int,
+) -> None:
+    c = QuantumCircuit(18)
+    build(c)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        transpiled = transpile(
+            c,
+            _helium_backend(helium_target, requests_mock),
+            optimization_level=level,
+        )
+    assert _physical_qubits(transpiled) == list(range(18))
+    used = {c.find_bit(q).index for i in c.data for q in i.qubits}
+    assert {
+        transpiled.find_bit(q).index
+        for i in transpiled.data
+        if i.name != 'initialize'
+        for q in i.qubits
+    } == used
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+def test_identity_layout_keeps_the_unitary(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(4)
+    c.h(3)
+    c.cx(3, 2)
+    c.t(2)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        transpiled = transpile(
+            c,
+            _ring_backend(helium_target, requests_mock),
+            optimization_level=level,
+        )
+    assert _physical_qubits(transpiled) == [0, 1, 2, 3]
+    assert _cx_pairs(transpiled) == [(2, 3)]
+    assert _unitary(transpiled).equiv(Operator(c))
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+def test_measurement_stays_on_its_qubit_and_bit(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(18, 2)
+    c.x(7)
+    c.measure(7, 1)
+    transpiled = transpile(
+        c,
+        _helium_backend(helium_target, requests_mock),
+        optimization_level=level,
+    )
+    measures = [
+        (
+            transpiled.find_bit(i.qubits[0]).index,
+            transpiled.find_bit(i.clbits[0]).index,
+        )
+        for i in transpiled.data
+        if i.name == 'measure'
+    ]
+    assert measures == [(7, 1)]
+
+
+@pytest.mark.parametrize('level', [1, 2, 3])
+def test_circuit_that_needs_a_swap_can_move(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(18)
+    c.cx(0, 2)
+    transpiled = transpile(
+        c,
+        _helium_backend(helium_target, requests_mock),
+        optimization_level=level,
+    )
+    assert transpiled.count_ops() == {'initialize': 2, 'cx': 1}
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+def test_initial_layout_of_the_user_is_kept(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(2)
+    c.cx(0, 1)
+    transpiled = transpile(
+        c,
+        _helium_backend(helium_target, requests_mock),
+        optimization_level=level,
+        initial_layout=[6, 7],
+    )
+    assert _physical_qubits(transpiled) == [6, 7]
+    assert _cx_pairs(transpiled) == [(6, 7)]
