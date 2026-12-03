@@ -6,15 +6,24 @@ from qiskit.circuit import ClassicalRegister, QuantumRegister
 from qiskit.circuit.library import Initialize
 from qiskit.transpiler import (
     CouplingMap,
+    Layout,
     PassManager,
     PassManagerConfig,
+    Target,
     TranspilerError,
+)
+from qiskit.transpiler.passes import (
+    ApplyLayout,
+    EnlargeWithAncilla,
+    FullAncillaAllocation,
+    SetLayout,
 )
 
 from qiskit_alice_bob_provider.local import AliceBobLocalProvider
 from qiskit_alice_bob_provider.plugins.state_preparation import (
     BreakDownInitializePass,
     EnsurePreparationPass,
+    IdentityLayoutPass,
     IntToLabelInitializePass,
     StatePreparationPlugin,
     SwapDirectionPass,
@@ -206,3 +215,61 @@ def test_swap_direction(
     ]
     assert swaps == [expected]
     assert transpiled.count_ops() == {'h': 1, 'swap': 1}
+
+
+@pytest.mark.parametrize(
+    'edges, basis, gate, layout, expected',
+    [
+        (
+            [(0, 1), (1, 0), (1, 2), (2, 1)],
+            ['sx', 'cx'],
+            (0, 1),
+            [2, 1],
+            (0, 1),
+        ),
+        (
+            [(0, 1), (1, 0), (1, 2), (2, 1)],
+            ['sx', 'cx'],
+            (0, 2),
+            [0, 2, 1],
+            (0, 1),
+        ),
+        ([(0, 1)], ['sx', 'cx'], (1, 0), [1, 0], (1, 0)),
+        ([(0, 1)], ['x', 'cx'], (1, 0), [1, 0], (0, 1)),
+    ],
+    ids=[
+        'fits',
+        'needs a swap',
+        'against the wiring with Q',
+        'against the wiring with no Q',
+    ],
+)
+def test_identity_layout(
+    edges: List[Tuple[int, int]],
+    basis: List[str],
+    gate: Tuple[int, int],
+    layout: List[int],
+    expected: Tuple[int, int],
+) -> None:
+    coupling_map = CouplingMap(edges)
+    target = Target.from_configuration(basis, coupling_map=coupling_map)
+    circ = QuantumCircuit(len(layout))
+    circ.cx(*gate)
+    pm = PassManager(
+        [
+            SetLayout(Layout.from_intlist(layout, *circ.qregs)),
+            FullAncillaAllocation(coupling_map),
+            EnlargeWithAncilla(),
+            ApplyLayout(),
+            IdentityLayoutPass(coupling_map, target),
+        ]
+    )
+    transpiled = pm.run(circ)
+    assert [
+        tuple(transpiled.find_bit(qubit).index for qubit in instruction.qubits)
+        for instruction in transpiled.data
+    ] == [expected]
+    kept = expected != gate
+    assert [pm.property_set['layout'][qubit] for qubit in circ.qubits] == (
+        layout if kept else list(range(len(layout)))
+    )

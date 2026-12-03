@@ -144,33 +144,29 @@ class IdentityLayoutPass(TransformationPass):
     index, if the circuit then needs no SWAP.
 
     The layout stage of Qiskit runs before the translation stage, and it can
-    choose another layout. This pass replaces that layout. It does nothing if
-    the routing moved a qubit.
+    choose another layout. This pass replaces that layout, and moves the
+    final permutation of the qubits with it.
+
+    On a target with no Q gate, it also keeps the layout of Qiskit if a
+    two-qubit gate then goes against the coupling map: such a target can have
+    no gate to reverse it.
     """
 
-    def __init__(self, coupling_map: CouplingMap):
+    def __init__(self, coupling_map: CouplingMap, target: Target):
         super().__init__()
         self._check_map = CheckMap(coupling_map)
+        self._check_direction = CheckGateDirection(coupling_map, target=target)
+        self._has_q = 'sx' in target
 
     def run(self, dag: DAGCircuit) -> DAGCircuit:
         layout = self.property_set['layout']
         indices = self.property_set['original_qubit_indices']
-        if (
-            layout is None
-            or indices is None
-            or self.property_set['final_layout'] is not None
-        ):
+        if layout is None or indices is None:
             return dag
         physical = layout.get_virtual_bits()
         target = {physical[bit]: index for bit, index in indices.items()}
         if all(old == new for old, new in target.items()):
             return dag
-        unused = iter(
-            sorted(set(range(dag.num_qubits())) - set(target.values()))
-        )
-        for old in range(dag.num_qubits()):
-            if old not in target:
-                target[old] = next(unused)
         moved = dag.copy_empty_like()
         for node in dag.topological_op_nodes():
             qargs = [
@@ -181,9 +177,22 @@ class IdentityLayoutPass(TransformationPass):
         self._check_map.run(moved)
         if not self._check_map.property_set['is_swap_mapped']:
             return dag
-        self.property_set['layout'] = Layout(
-            {target[old]: bit for bit, old in physical.items()}
-        )
+        if not self._has_q:
+            self._check_direction.run(moved)
+            if not self._check_direction.property_set['is_direction_mapped']:
+                return dag
+        identity = Layout({target[old]: bit for bit, old in physical.items()})
+        for register in layout.get_registers():
+            identity.add_register(register)
+        self.property_set['layout'] = identity
+        final_layout = self.property_set['final_layout']
+        if final_layout is not None:
+            self.property_set['final_layout'] = Layout(
+                {
+                    target[end]: dag.qubits[target[dag.find_bit(bit).index]]
+                    for bit, end in final_layout.get_virtual_bits().items()
+                }
+            )
         return moved
 
 
@@ -581,7 +590,10 @@ class StatePreparationPlugin(PassManagerStagePlugin):
             and pass_manager_config.initial_layout is None
         ):
             custom_pm.append(
-                IdentityLayoutPass(pass_manager_config.coupling_map)
+                IdentityLayoutPass(
+                    pass_manager_config.coupling_map,
+                    pass_manager_config.target,
+                )
             )
         custom_pm.append(EnsurePreparationPass(lambda: Initialize('0')))
         custom_pm.append(IntToLabelInitializePass())

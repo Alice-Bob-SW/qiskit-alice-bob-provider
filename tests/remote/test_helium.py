@@ -20,7 +20,7 @@ from math import pi
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pytest
-from qiskit import QuantumCircuit, transpile
+from qiskit import QuantumCircuit, QuantumRegister, transpile
 from qiskit.circuit.library import Initialize, SXGate
 from qiskit.quantum_info import Operator, Statevector
 from qiskit.transpiler import PassManager
@@ -1249,3 +1249,77 @@ def test_initial_layout_of_the_user_is_kept(
     )
     assert _physical_qubits(transpiled) == [6, 7]
     assert _cx_pairs(transpiled) == [(6, 7)]
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+def test_initialize_on_several_qubits_keeps_its_qubits(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(18, 1)
+    c.initialize('01+', [5, 6, 7])
+    c.measure(6, 0)
+    transpiled = transpile(
+        c,
+        _helium_backend(helium_target, requests_mock),
+        optimization_level=level,
+    )
+    assert _physical_qubits(transpiled) == list(range(18))
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+def test_swap_of_the_user_keeps_the_identity_layout(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(4)
+    c.h(2)
+    c.t(3)
+    c.swap(2, 3)
+    c.cx(3, 2)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        transpiled = transpile(
+            c,
+            _ring_backend(helium_target, requests_mock),
+            optimization_level=level,
+        )
+    assert _physical_qubits(transpiled) == [0, 1, 2, 3]
+    assert _unitary(transpiled).equiv(Operator(c))
+
+
+@pytest.mark.parametrize('level', [2, 3])
+def test_layout_keeps_the_registers_of_the_circuit(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(QuantumRegister(2, 'a'), QuantumRegister(1, 'b'))
+    c.sx(2)
+    transpiled = transpile(
+        c,
+        _helium_backend(helium_target, requests_mock),
+        optimization_level=level,
+    )
+    registers = {
+        (register.name, register.size)
+        for register in transpiled.layout.initial_layout.get_registers()
+    }
+    assert registers == {('a', 2), ('b', 1), ('ancilla', 15)}
+
+
+@pytest.mark.parametrize('level', [2, 3])
+def test_identity_layout_adds_no_reversal_on_a_target_without_q(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    helium_target['instructions'] = [
+        instruction
+        for instruction in helium_target['instructions']
+        if '__sx__' not in instruction['signature']
+        and '__rz__' not in instruction['signature']
+    ]
+    c = QuantumCircuit(2, 1)
+    c.cx(1, 0)
+    c.measure(0, 0)
+    transpiled = transpile(
+        c,
+        _helium_backend(helium_target, requests_mock),
+        optimization_level=level,
+    )
+    assert transpiled.count_ops()['cx'] == 1
