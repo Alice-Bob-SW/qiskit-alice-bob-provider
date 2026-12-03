@@ -21,6 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pytest
 from qiskit import QuantumCircuit, QuantumRegister, transpile
+from qiskit.circuit import Parameter
 from qiskit.circuit.library import Initialize, SXGate
 from qiskit.quantum_info import Operator, Statevector
 from qiskit.transpiler import PassManager
@@ -865,14 +866,39 @@ def test_quarter_turn_rotation_has_the_fewest_q_gates_above_level_0(
     q_gates: int,
     level: int,
 ) -> None:
-    c = QuantumCircuit(1)
+    c = QuantumCircuit(4)
     getattr(c, rotation)(theta, 0)
     transpiled = transpile(
         c,
-        _helium_backend(helium_target, requests_mock),
+        _ring_backend(helium_target, requests_mock),
         optimization_level=level,
     )
     assert transpiled.count_ops().get('sx', 0) == q_gates
+    assert _unitary(transpiled) == Operator(c)
+
+
+@pytest.mark.parametrize(
+    'rotation, form',
+    [
+        ('rx', [_rz(pi / 2), _SX, _rz(0.3 - pi), _SX, _rz(pi / 2)]),
+        ('ry', [_SX, _rz(0.3 - pi), _SX, _rz(pi)]),
+    ],
+)
+def test_rotation_with_a_parameter_has_the_form_of_a_value(
+    helium_target: Dict,
+    requests_mock: Mocker,
+    rotation: str,
+    form: List[Tuple[Any, ...]],
+) -> None:
+    theta = Parameter('theta')
+    c = QuantumCircuit(4)
+    getattr(c, rotation)(theta, 0)
+    transpiled = transpile(
+        c, _ring_backend(helium_target, requests_mock), optimization_level=0
+    )
+    bound = transpiled.assign_parameters({theta: 0.3})
+    assert _wire(bound, 0) == form
+    assert _unitary(bound) == Operator(c.assign_parameters({theta: 0.3}))
 
 
 def test_x_rotation_is_kept_on_a_target_that_has_it(
