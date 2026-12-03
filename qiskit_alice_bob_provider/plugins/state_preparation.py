@@ -13,16 +13,15 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 ##############################################################################
-import math
 import warnings
 from collections import Counter
 from copy import deepcopy
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 import numpy as np
 from qiskit.circuit import Instruction, Measure, Qubit, Reset
 from qiskit.circuit.equivalence_library import SessionEquivalenceLibrary
-from qiskit.circuit.library import Initialize, RZGate, SGate, SXGate, XGate
+from qiskit.circuit.library import Initialize, RZGate, SGate, SXGate
 from qiskit.dagcircuit import DAGCircuit, DAGInNode, DAGOpNode
 from qiskit.passmanager import ConditionalController
 from qiskit.transpiler import (
@@ -311,67 +310,22 @@ def _xy_lowering(
             return ('prepare_y',), [Initialize('0'), SXGate()], 0.0
         return None
     if node.name == 'sxdg':
-        return ('sxdg', 'rx'), _rx_form(-np.pi / 2)[0], np.pi / 2
+        form = [RZGate(np.pi), SXGate(), RZGate(np.pi)]
+        return ('sxdg', 'rx'), form, np.pi / 2
     if node.name not in {'rx', 'ry'}:
         return None
-    theta, turn_phase = _reduced(node.op.params[0])
-    form, phase = (_rx_form if node.name == 'rx' else _ry_form)(theta)
-    return (node.name, 'rx'), form, phase + turn_phase
-
-
-def _reduced(theta: Any) -> Tuple[Any, float]:
-    """`theta` brought into ]-π, π], and the global phase of the shift: a
-    rotation by `theta + 2π` is the rotation by `theta` times -1."""
-    if not isinstance(theta, (int, float)):
-        return theta, 0.0
-    reduced = math.remainder(theta, 2 * np.pi)
-    if _is_angle(reduced, -np.pi):
-        reduced = np.pi
-    turns = round((theta - reduced) / (2 * np.pi))
-    return reduced, turns * np.pi
-
-
-def _rx_form(theta: Any) -> Tuple[List[Instruction], float]:
-    if _is_angle(theta, 0):
-        return [], 0.0
-    if _is_angle(theta, np.pi / 2):
-        return [SXGate()], -np.pi / 4
-    if _is_angle(theta, -np.pi / 2):
-        return [RZGate(np.pi), SXGate(), RZGate(np.pi)], 3 * np.pi / 4
-    if _is_angle(theta, np.pi):
-        return [XGate()], -np.pi / 2
-    form = [
-        RZGate(np.pi / 2),
-        SXGate(),
-        RZGate(theta - np.pi),
-        SXGate(),
-        RZGate(np.pi / 2),
-    ]
-    return form, -np.pi / 2
-
-
-def _ry_form(theta: Any) -> Tuple[List[Instruction], float]:
-    if _is_angle(theta, 0):
-        return [], 0.0
-    if _is_angle(theta, np.pi / 2):
-        return [RZGate(-np.pi / 2), SXGate(), RZGate(np.pi / 2)], -np.pi / 4
-    if _is_angle(theta, -np.pi / 2):
-        return [RZGate(np.pi / 2), SXGate(), RZGate(-np.pi / 2)], -np.pi / 4
-    if _is_angle(theta, np.pi):
-        return [XGate(), RZGate(np.pi)], -np.pi / 2
-    form = [SXGate(), RZGate(theta - np.pi), SXGate(), RZGate(np.pi)]
-    return form, -np.pi / 2
-
-
-# The tolerance of Qiskit to compare the parameters of two gates.
-_ANGLE_TOLERANCE = 1e-10
-
-
-def _is_angle(theta: Any, angle: float) -> bool:
-    return (
-        isinstance(theta, (int, float))
-        and abs(theta - angle) <= _ANGLE_TOLERANCE
-    )
+    theta = node.op.params[0]
+    if node.name == 'rx':
+        form = [
+            RZGate(np.pi / 2),
+            SXGate(),
+            RZGate(theta - np.pi),
+            SXGate(),
+            RZGate(np.pi / 2),
+        ]
+    else:
+        form = [SXGate(), RZGate(theta - np.pi), SXGate(), RZGate(np.pi)]
+    return (node.name, 'rx'), form, -np.pi / 2
 
 
 class LowerXYBasisPass(TransformationPass):
@@ -382,11 +336,8 @@ class LowerXYBasisPass(TransformationPass):
     `measure_x` and `measure_y`, because a measurement on Helium destroys
     the qubit.
 
-    `rx(0)` and `ry(0)` are removed. `rx(π/2)` is one Q gate, `rx(-π/2)`
-    and `sxdg` are one Q gate between two `rz(π)`, and `rx(π)` is an `x`.
-    `ry(±π/2)` is one Q gate between two `rz`, and `ry(π)` is an `x` and an
-    `rz(π)`. An angle counts modulo 2π, and any other angle takes two Q
-    gates. A target that has the rotation or `rx` keeps it.
+    `rx` and `ry` take two Q gates at every angle. `sxdg` is one Q gate
+    between two `rz(π)`. A target that has the rotation or `rx` keeps it.
     """
 
     def __init__(self, target: Target):

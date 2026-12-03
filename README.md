@@ -128,10 +128,11 @@ Read `transpiled.layout` to know where a qubit is.
 
 A Q gate (`sx`) breaks the noise bias of a cat qubit: it turns phase flips into
 bit flips. At optimization level 0, the transpilation writes each X or Y
-rotation with Q gates and `rz`. `rx(±π/2)`, `ry(±π/2)` and `sxdg` take one Q
-gate, `rx(0)`, `ry(0)`, `rx(π)` and `ry(π)` take none, and any other angle
-takes two. An angle counts modulo 2π. The transpilation and `run` warn with the
-count of Q gates of the circuit.
+rotation with Q gates and `rz`: `rx` and `ry` take two Q gates at every angle,
+and `sxdg` takes one. At levels 1 to 3, the optimization of Qiskit removes the
+Q gates that an angle does not need: `rx(±π/2)` and `ry(±π/2)` take one Q
+gate, and `rx(0)`, `ry(0)`, `rx(π)` and `ry(π)` take none. The transpilation
+and `run` warn with the count of Q gates of the circuit.
 
 The remote backends run each delay as a whole number of nanoseconds. The
 transpilation for the backend converts each delay to nanoseconds, rounds it to

@@ -805,84 +805,74 @@ def test_single_qubit_gate_has_its_native_form_at_level_0(
     assert _wire(transpiled, 0) == form
 
 
-_Q_DAGGER = [_rz(pi), _SX, _rz(pi)]
+_ROTATION_ANGLES = [0, pi / 2, -pi / 2, pi, 0.3, 0.3 + 2 * pi, -3 * pi]
 
 
-@pytest.mark.parametrize(
-    'build, form',
-    [
-        (lambda c: c.rx(pi / 2, 0), [_SX]),
-        (lambda c: c.rx(-pi / 2, 0), _Q_DAGGER),
-        (lambda c: c.rx(pi, 0), [_X]),
-        (
-            lambda c: c.rx(0.3, 0),
-            [_rz(pi / 2), _SX, _rz(0.3 - pi), _SX, _rz(pi / 2)],
-        ),
-        (lambda c: c.sxdg(0), _Q_DAGGER),
-        (lambda c: c.ry(0.3, 0), [_SX, _rz(0.3 - pi), _SX, _rz(pi)]),
-        (lambda c: c.ry(pi / 2, 0), [_rz(-pi / 2), _SX, _rz(pi / 2)]),
-        (lambda c: c.ry(-pi / 2, 0), [_rz(pi / 2), _SX, _rz(-pi / 2)]),
-        (lambda c: c.ry(pi, 0), [_X, _rz(pi)]),
-        (lambda c: c.rx(3 * pi, 0), [_X]),
-        (lambda c: c.rx(-pi, 0), [_X]),
-        (lambda c: c.rx(5 * pi / 2, 0), [_SX]),
-        (lambda c: c.rx(-3 * pi / 2, 0), [_SX]),
-        (lambda c: c.ry(-pi, 0), [_X, _rz(pi)]),
-        (lambda c: c.ry(5 * pi / 2, 0), [_rz(-pi / 2), _SX, _rz(pi / 2)]),
-        (
-            lambda c: c.rx(0.3 + 2 * pi, 0),
-            [_rz(pi / 2), _SX, _rz(0.3 - pi), _SX, _rz(pi / 2)],
-        ),
-        (lambda c: c.rx(pi + 1e-12, 0), [_X]),
-        (
-            lambda c: c.rx(pi + 2e-5, 0),
-            [_rz(pi / 2), _SX, _rz(-2 * pi + 2e-5), _SX, _rz(pi / 2)],
-        ),
-        (lambda c: c.rx(0, 0), []),
-        (lambda c: c.ry(0, 0), []),
-        (lambda c: c.rx(2 * pi, 0), []),
-        (lambda c: c.ry(-4 * pi, 0), []),
-        (lambda c: c.rx(1e-12, 0), []),
-    ],
-    ids=[
-        'rx(pi/2)',
-        'rx(-pi/2)',
-        'rx(pi)',
-        'rx(0.3)',
-        'sxdg',
-        'ry(0.3)',
-        'ry(pi/2)',
-        'ry(-pi/2)',
-        'ry(pi)',
-        'rx(3pi)',
-        'rx(-pi)',
-        'rx(5pi/2)',
-        'rx(-3pi/2)',
-        'ry(-pi)',
-        'ry(5pi/2)',
-        'rx(0.3+2pi)',
-        'rx(pi+1e-12)',
-        'rx(pi+2e-5)',
-        'rx(0)',
-        'ry(0)',
-        'rx(2pi)',
-        'ry(-4pi)',
-        'rx(1e-12)',
-    ],
-)
-def test_x_and_y_rotations_have_their_native_form_at_level_0(
-    helium_target: Dict,
-    requests_mock: Mocker,
-    build: Callable[[QuantumCircuit], Any],
-    form: List[Tuple[Any, ...]],
+@pytest.mark.parametrize('theta', _ROTATION_ANGLES)
+def test_x_rotation_has_one_form_at_level_0(
+    helium_target: Dict, requests_mock: Mocker, theta: float
 ) -> None:
     c = QuantumCircuit(4)
-    build(c)
+    c.rx(theta, 0)
     transpiled = transpile(
         c, _ring_backend(helium_target, requests_mock), optimization_level=0
     )
-    assert _wire(transpiled, 0) == form
+    assert _wire(transpiled, 0) == [
+        _rz(pi / 2),
+        _SX,
+        _rz(theta - pi),
+        _SX,
+        _rz(pi / 2),
+    ]
     assert _unitary(transpiled) == Operator(c)
+
+
+@pytest.mark.parametrize('theta', _ROTATION_ANGLES)
+def test_y_rotation_has_one_form_at_level_0(
+    helium_target: Dict, requests_mock: Mocker, theta: float
+) -> None:
+    c = QuantumCircuit(4)
+    c.ry(theta, 0)
+    transpiled = transpile(
+        c, _ring_backend(helium_target, requests_mock), optimization_level=0
+    )
+    assert _wire(transpiled, 0) == [_SX, _rz(theta - pi), _SX, _rz(pi)]
+    assert _unitary(transpiled) == Operator(c)
+
+
+def test_sxdg_has_its_native_form_at_level_0(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    c = QuantumCircuit(4)
+    c.sxdg(0)
+    transpiled = transpile(
+        c, _ring_backend(helium_target, requests_mock), optimization_level=0
+    )
+    assert _wire(transpiled, 0) == [_rz(pi), _SX, _rz(pi)]
+    assert _unitary(transpiled) == Operator(c)
+
+
+@pytest.mark.parametrize('level', [1, 2, 3])
+@pytest.mark.parametrize('rotation', ['rx', 'ry'])
+@pytest.mark.parametrize(
+    'theta, q_gates', [(0, 0), (pi / 2, 1), (-pi / 2, 1), (pi, 0)]
+)
+def test_quarter_turn_rotation_has_the_fewest_q_gates_above_level_0(
+    helium_target: Dict,
+    requests_mock: Mocker,
+    rotation: str,
+    theta: float,
+    q_gates: int,
+    level: int,
+) -> None:
+    c = QuantumCircuit(1)
+    getattr(c, rotation)(theta, 0)
+    transpiled = transpile(
+        c,
+        _helium_backend(helium_target, requests_mock),
+        optimization_level=level,
+    )
+    assert transpiled.count_ops().get('sx', 0) == q_gates
 
 
 def test_x_rotation_is_kept_on_a_target_that_has_it(
@@ -1123,7 +1113,13 @@ def test_rotation_inside_a_custom_gate_has_its_native_form(
     transpiled = transpile(
         c, _helium_backend(helium_target, requests_mock), optimization_level=0
     )
-    assert _wire(transpiled, 0) == [_SX]
+    assert _wire(transpiled, 0) == [
+        _rz(pi / 2),
+        _SX,
+        _rz(-pi / 2),
+        _SX,
+        _rz(pi / 2),
+    ]
 
 
 def _physical_qubits(circuit: QuantumCircuit) -> List[int]:
