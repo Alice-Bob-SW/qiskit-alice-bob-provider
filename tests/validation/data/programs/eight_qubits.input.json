@@ -1,0 +1,311 @@
+{
+  "num_qubits": 8,
+  "num_results": 8,
+  "body": [
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__ry__body",
+      "args": [
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        0,
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__ry__body",
+      "args": [
+        1.5707963267948966,
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        1,
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        2
+      ]
+    },
+    {
+      "call": "__quantum__qis__ry__body",
+      "args": [
+        1.5707963267948966,
+        2
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        2
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        2
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        2,
+        2
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        2
+      ]
+    },
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        3
+      ]
+    },
+    {
+      "call": "__quantum__qis__ry__body",
+      "args": [
+        1.5707963267948966,
+        3
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        3
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        3
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        3,
+        3
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        3
+      ]
+    },
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        4
+      ]
+    },
+    {
+      "call": "__quantum__qis__ry__body",
+      "args": [
+        1.5707963267948966,
+        4
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        4
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        4
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        4,
+        4
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        4
+      ]
+    },
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        5
+      ]
+    },
+    {
+      "call": "__quantum__qis__ry__body",
+      "args": [
+        1.5707963267948966,
+        5
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        5
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        5
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        5,
+        5
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        5
+      ]
+    },
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        6
+      ]
+    },
+    {
+      "call": "__quantum__qis__ry__body",
+      "args": [
+        1.5707963267948966,
+        6
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        6
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        6
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        6,
+        6
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        6
+      ]
+    },
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        7
+      ]
+    },
+    {
+      "call": "__quantum__qis__ry__body",
+      "args": [
+        1.5707963267948966,
+        7
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        7
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        7
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        7,
+        7
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        7
+      ]
+    }
+  ],
+  "result_flips": []
+}

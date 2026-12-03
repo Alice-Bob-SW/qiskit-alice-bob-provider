@@ -1,0 +1,6 @@
+{
+  "error": {
+    "type": "QirTranslationError",
+    "message": "Input program has no entrypoint"
+  }
+}

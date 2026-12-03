@@ -1,0 +1,6 @@
+{
+  "error": {
+    "type": "QirTranslationError",
+    "message": "Unknown type of QIR call: \"__internal_mlir_while\""
+  }
+}

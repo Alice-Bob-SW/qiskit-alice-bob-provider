@@ -1,0 +1,14 @@
+{
+  "num_qubits": 3,
+  "num_results": 3,
+  "body": [
+    {
+      "call": "__quantum__qis__prepare_x__body",
+      "args": [
+        0,
+        0
+      ]
+    }
+  ],
+  "result_flips": []
+}

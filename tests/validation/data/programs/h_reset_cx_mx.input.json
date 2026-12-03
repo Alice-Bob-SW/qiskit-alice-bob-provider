@@ -1,0 +1,54 @@
+{
+  "num_qubits": 3,
+  "num_results": 3,
+  "body": [
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__reset__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__cnot__body",
+      "args": [
+        0,
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__cnot__body",
+      "args": [
+        1,
+        2
+      ]
+    },
+    {
+      "call": "__quantum__qis__mx__body",
+      "args": [
+        0,
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__mx__body",
+      "args": [
+        1,
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__mx__body",
+      "args": [
+        2,
+        2
+      ]
+    }
+  ],
+  "result_flips": []
+}

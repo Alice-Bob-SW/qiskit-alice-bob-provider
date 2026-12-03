@@ -1,0 +1,34 @@
+{
+  "num_qubits": 1,
+  "num_results": 1,
+  "body": [
+    {
+      "call": "__quantum__qis__prepare_x__body",
+      "args": [
+        0,
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__z__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__delay__body",
+      "args": [
+        30000,
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__mx__body",
+      "args": [
+        0,
+        0
+      ]
+    }
+  ],
+  "result_flips": []
+}

@@ -1,0 +1,6 @@
+{
+  "error": {
+    "type": "LoadingFailed",
+    "message": "error: expected top-level entity\n}}\n ^\n"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "num_qubits": 1,
+  "num_results": 3,
+  "body": [
+    {
+      "call": "__quantum__qis__prepare_z__body",
+      "args": [
+        1,
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        0,
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__mx__body",
+      "args": [
+        0,
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        0,
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__mx__body",
+      "args": [
+        0,
+        2
+      ]
+    }
+  ],
+  "result_flips": [
+    0,
+    1
+  ]
+}

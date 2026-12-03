@@ -1,0 +1,33 @@
+{
+  "num_qubits": 3,
+  "num_results": 4,
+  "body": [
+    {
+      "call": "__quantum__qis__x__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__x__body",
+      "args": [
+        1
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        1,
+        2
+      ]
+    },
+    {
+      "call": "__quantum__qis__mz__body",
+      "args": [
+        2,
+        3
+      ]
+    }
+  ],
+  "result_flips": []
+}

@@ -1,0 +1,37 @@
+{
+  "num_qubits": 1,
+  "num_results": 0,
+  "body": [
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        0
+      ]
+    },
+    {
+      "call": "__quantum__qis__h__body",
+      "args": [
+        0
+      ]
+    }
+  ],
+  "result_flips": []
+}

@@ -1,0 +1,14 @@
+{
+  "num_qubits": null,
+  "num_results": null,
+  "body": [
+    {
+      "call": "__quantum__qis__mx__body",
+      "args": [
+        0,
+        0
+      ]
+    }
+  ],
+  "result_flips": []
+}
