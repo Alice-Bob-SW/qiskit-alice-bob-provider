@@ -924,6 +924,12 @@ def test_y_rotation_is_kept_on_a_target_that_has_it(
             [_CX] + _H + [_CX] + _H + [_CX],
             [_CX] + _H + [_CX] + _H + [_CX],
         ),
+        (
+            'swap',
+            (1, 0),
+            [_CX] + _H + [_CX] + _H + [_CX],
+            [_CX] + _H + [_CX] + _H + [_CX],
+        ),
     ],
 )
 def test_two_qubit_gate_has_its_native_form_at_level_0(
@@ -946,6 +952,28 @@ def test_two_qubit_gate_has_its_native_form_at_level_0(
     assert _wire(transpiled, 0) == wire_0
     assert _wire(transpiled, 1) == wire_1
     assert set(_cx_pairs(transpiled)) == {(0, 1)}
+
+
+@pytest.mark.parametrize('level', [0, 1])
+@pytest.mark.parametrize('qubits', [(0, 1), (1, 0), (2, 1), (1, 2)])
+def test_swap_reverses_one_cx(
+    helium_target: Dict,
+    requests_mock: Mocker,
+    qubits: Tuple[int, int],
+    level: int,
+) -> None:
+    c = QuantumCircuit(4)
+    c.swap(*qubits)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        transpiled = transpile(
+            c,
+            _ring_backend(helium_target, requests_mock),
+            optimization_level=level,
+        )
+    ops = transpiled.count_ops()
+    assert (ops['cx'], ops['sx']) == (3, 4)
+    assert _unitary(transpiled).equiv(Operator(c))
 
 
 @pytest.mark.parametrize('level', [0, 1, 2, 3])

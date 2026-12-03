@@ -22,7 +22,14 @@ from typing import Any, Callable, List, Optional, Tuple
 import numpy as np
 from qiskit.circuit import Instruction, Measure, Qubit, Reset
 from qiskit.circuit.equivalence_library import SessionEquivalenceLibrary
-from qiskit.circuit.library import Initialize, RZGate, SGate, SXGate, XGate
+from qiskit.circuit.library import (
+    Initialize,
+    RZGate,
+    SGate,
+    SwapGate,
+    SXGate,
+    XGate,
+)
 from qiskit.dagcircuit import DAGCircuit, DAGInNode, DAGOpNode
 from qiskit.passmanager import ConditionalController
 from qiskit.transpiler import (
@@ -423,6 +430,32 @@ class RefuseAfterDestructiveMeasurementPass(AnalysisPass):
                     measured[qubit] = node.name
 
 
+class SwapDirectionPass(TransformationPass):
+    """Orders the qubits of each SWAP along a direction of the coupling map.
+
+    The translation writes `swap(a, b)` as `cx(a, b)`, `cx(b, a)`,
+    `cx(a, b)`. With `a` as the control of the wired CNOT, the translation
+    reverses one CNOT of the SWAP and not two.
+    """
+
+    def __init__(self, coupling_map: Optional[CouplingMap]):
+        super().__init__()
+        self._edges = set(coupling_map.get_edges()) if coupling_map else set()
+
+    def run(self, dag: DAGCircuit) -> DAGCircuit:
+        for node in dag.named_nodes('swap'):
+            first, second = (dag.find_bit(q).index for q in node.qargs)
+            if (first, second) in self._edges:
+                continue
+            if (second, first) not in self._edges:
+                continue
+            new_dag = DAGCircuit()
+            new_dag.add_qubits(node.qargs)
+            new_dag.apply_operation_back(SwapGate(), qargs=node.qargs[::-1])
+            dag.substitute_node_with_dag(node, new_dag)
+        return dag
+
+
 class ReverseCnotPass(TransformationPass):
     """Reverses the CNOTs that are not in a direction of the coupling map,
     then translates the circuit to the target basis again.
@@ -483,6 +516,8 @@ class StatePreparationPlugin(PassManagerStagePlugin):
     - Rewrite X and Y preparations, measurements and rotations into Z ones
       and Q gates on a target with Q that does not announce them.
     - Ensure we unroll custom gate definitions before applying synthesis.
+    - Order the qubits of each SWAP along a direction of a directed coupling
+      map.
     - Reverse the CNOTs that are not in a direction of a directed coupling
       map.
     - Apply a layout embedding from the target's coupling map if the circuit
@@ -593,6 +628,7 @@ class StatePreparationPlugin(PassManagerStagePlugin):
         ]
         if need_synthesis:
             translate.append(_get_unitary_synthesis(pass_manager_config))
+        custom_pm.append(SwapDirectionPass(pass_manager_config.coupling_map))
         custom_pm.append(translate)
 
         coupling_map = pass_manager_config.coupling_map
