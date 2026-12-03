@@ -14,6 +14,7 @@
 #    limitations under the License.
 ##############################################################################
 
+from .description import TargetDescription, helium_description
 from .parsing import load_qir
 from .program import LoadingFailed, QirException, QirTranslationError
 from .validation import QubitLifecycle, validate
@@ -23,6 +24,8 @@ __all__ = [
     'QirException',
     'QirTranslationError',
     'QubitLifecycle',
+    'TargetDescription',
+    'helium_description',
     'load_qir',
     'validate',
 ]

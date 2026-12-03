@@ -35,8 +35,10 @@ from ..processor.interpolated_cat import InterpolatedCatProcessor
 from ..processor.logical_cat import LogicalCatProcessor
 from ..processor.physical_cat import PhysicalCatProcessor
 from ..processor.serialization.model import SerializedProcessor
+from ..validation import helium_description
 from .backend import ProcessorSimulator
 from .coupling_maps import circular_map, rectangular_map
+from .helium import AliceBobLocalHeliumBackend
 from .noise_model import NoiseFunction, TimeFunction
 
 _PARENT_DIR = Path(__file__).parent
@@ -50,9 +52,7 @@ class AliceBobLocalProvider:
     """
 
     def __init__(self) -> None:
-        self._backend_builders: Dict[
-            str, Callable[..., ProcessorSimulator]
-        ] = {}
+        self._backend_builders: Dict[str, Callable[..., BackendV2]] = {}
         self._backend_builders['EMU:6Q:PHYSICAL_CATS'] = partial(
             self.build_physical_backend,
             n_qubits=6,
@@ -93,6 +93,9 @@ class AliceBobLocalProvider:
             file_path=str(_PARENT_DIR / 'resources' / 'lescanne_2020.json'),
             name='EMU:1Q:LESCANNE_2020',
             average_nb_photons=4,
+        )
+        self._backend_builders['EMU:18Q:HELIUM_NOISELESS'] = partial(
+            self.build_helium_backend, name='EMU:18Q:HELIUM_NOISELESS'
         )
 
     def backends(self, name: Optional[str] = None) -> List[BackendV2]:
@@ -163,12 +166,22 @@ class AliceBobLocalProvider:
     @overload
     def get_backend(
         self,
+        name: Literal['EMU:18Q:HELIUM_NOISELESS'],
+        *,
+        shots: Optional[int] = None,
+        memory: Optional[bool] = None,
+    ) -> AliceBobLocalHeliumBackend:
+        """Get the Helium emulator with no noise."""
+
+    @overload
+    def get_backend(
+        self,
         name: str,
         **processor_kwargs,
     ) -> ProcessorSimulator:
         """Get any backend by name with arbitrary kwargs."""
 
-    def get_backend(self, name: str, **processor_kwargs) -> ProcessorSimulator:
+    def get_backend(self, name: str, **processor_kwargs) -> BackendV2:
         """Get a backend by name with optional processor-specific parameters.
 
         Args:
@@ -177,12 +190,23 @@ class AliceBobLocalProvider:
                 to the appropriate builder method
 
         Returns:
-            ProcessorSimulator: The requested backend instance
+            BackendV2: The requested backend instance
 
         Raises:
             KeyError: If the backend name is not found
         """
         return self._backend_builders[name](**processor_kwargs)
+
+    def build_helium_backend(
+        self, name: str, **options: Any
+    ) -> AliceBobLocalHeliumBackend:
+        """Build the emulator of the Helium target, with no noise. The
+        options are the backend options: `shots` and `memory`."""
+        backend = AliceBobLocalHeliumBackend(name, helium_description())
+        backend.update_options(
+            {key: value for key, value in options.items() if value is not None}
+        )
+        return backend
 
     def build_physical_backend(
         self,

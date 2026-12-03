@@ -181,7 +181,8 @@ from qiskit import QuantumCircuit, transpile
 provider = AliceBobLocalProvider()
 print(provider.backends())
 # EMU:6Q:PHYSICAL_CATS, EMU:40Q:PHYSICAL_CATS, EMU:40Q:LOGICAL_TARGET,
-# EMU:40Q:LOGICAL_NOISELESS, EMU:15Q:LOGICAL_EARLY, EMU:1Q:LESCANNE_2020
+# EMU:40Q:LOGICAL_NOISELESS, EMU:15Q:LOGICAL_EARLY, EMU:1Q:LESCANNE_2020,
+# EMU:18Q:HELIUM_NOISELESS
 ```
 
 The `EMU:nQ:PHYSICAL_CATS` backends are theoretical models of quantum processors made
@@ -250,6 +251,51 @@ backend = provider.get_backend(
 print(backend.run(circ, shots=100000).result().get_counts())
 # {'01': 1788, '10': 1757, '00': 48122, '11': 48333}
 ```
+
+## Local emulation of the Helium chip
+
+The backend `EMU:18Q:HELIUM_NOISELESS` emulates the Helium chip on your
+machine, with no noise, no API key and no network access: 18 qubits on a
+ring, with the native operations of the chip.
+
+```python
+from qiskit import QuantumCircuit, transpile
+from qiskit_alice_bob_provider import AliceBobLocalProvider
+
+backend = AliceBobLocalProvider().get_backend('EMU:18Q:HELIUM_NOISELESS')
+
+circ = QuantumCircuit(2, 2)
+circ.h(0)
+circ.cx(0, 1)
+circ.measure([0, 1], [0, 1])
+
+transpiled = transpile(circ, backend)
+print(backend.run(transpiled, shots=1000).result().get_counts())
+```
+
+`transpile` gives the circuit that it gives for the remote Helium target.
+`run` takes one circuit and the options `shots` (1 to 100 000) and `memory`.
+
+Before it simulates, `run` checks the circuit as the server does. If the chip
+does not accept the circuit, `run` raises `ProgramRefusedError`, and its
+`problems` attribute lists each problem:
+
+```python
+from qiskit_alice_bob_provider.errors import ProgramRefusedError
+
+try:
+    backend.run(circ)  # not transpiled: h is not a native operation
+except ProgramRefusedError as refusal:
+    print(refusal.problems)
+```
+
+The rules of this check are the rules of the Helium target of the Alice & Bob
+API at the release of this package.
+
+Measured on a laptop with 16 GB of memory: a circuit on 18 qubits that
+measures at the end takes less than 1 second for 100 000 shots. A circuit on
+18 qubits with a measurement in the middle and gates that are not Clifford
+gates takes about 14 seconds for 1000 shots, and about 3 GB of memory.
 
 ## Setting Up Development Environment (for contributors only)
 

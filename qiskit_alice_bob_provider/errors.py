@@ -15,8 +15,20 @@
 ##############################################################################
 
 
+from typing import List
+
+
 class AliceBobException(Exception):
     """An exception returned by the Alice & Bob Qiskit provider"""
+
+
+class ProgramRefusedError(AliceBobException):
+    """The target does not accept the QIR program of a circuit. `problems`
+    holds each problem that the validation found, in the order found."""
+
+    def __init__(self, problems: List[str]):
+        super().__init__('\n'.join(problems))
+        self.problems = problems
 
 
 class AliceBobTranspilationException(AliceBobException):

@@ -19,7 +19,11 @@ def get_backends() -> list[str]:
     This is for better logging when running the tests.
     """
     provider = AliceBobLocalProvider()
-    return [backend.name for backend in provider.backends()]
+    return [
+        backend.name
+        for backend in provider.backends()
+        if 'if_else' in backend.target
+    ]
 
 
 def generate_basic_circuit():
