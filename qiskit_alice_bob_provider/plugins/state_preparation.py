@@ -141,11 +141,12 @@ class EnsurePreparationPass(TransformationPass):
 
 class IdentityLayoutPass(TransformationPass):
     """Puts each qubit of the circuit on the physical qubit with the same
-    index, if the circuit then needs no SWAP.
+    index, if the circuit that the pass receives then fits the coupling map.
 
-    The layout stage of Qiskit runs before the translation stage, and it can
-    choose another layout. This pass replaces that layout, and moves the
-    final permutation of the qubits with it.
+    The layout and the routing of Qiskit run before the translation stage,
+    and they can choose another layout. This pass replaces that layout, and
+    moves the final permutation of the qubits with it. A circuit with SWAP
+    gates from the routing is moved too if it still fits.
 
     On a target with no Q gate, it also keeps the layout of Qiskit if a
     two-qubit gate then goes against the coupling map: such a target can have

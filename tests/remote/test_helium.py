@@ -1266,15 +1266,32 @@ def test_initialize_on_several_qubits_keeps_its_qubits(
     assert _physical_qubits(transpiled) == list(range(18))
 
 
-@pytest.mark.parametrize('level', [0, 1, 2, 3])
-def test_swap_of_the_user_keeps_the_identity_layout(
-    helium_target: Dict, requests_mock: Mocker, level: int
-) -> None:
-    c = QuantumCircuit(4)
+def _one_swap(c: QuantumCircuit) -> None:
     c.h(2)
     c.t(3)
     c.swap(2, 3)
     c.cx(3, 2)
+
+
+def _two_swaps(c: QuantumCircuit) -> None:
+    c.h(1)
+    c.t(2)
+    c.sx(3)
+    c.swap(1, 2)
+    c.swap(2, 3)
+    c.cx(1, 2)
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+@pytest.mark.parametrize('build', [_one_swap, _two_swaps])
+def test_swap_of_the_user_keeps_the_identity_layout(
+    helium_target: Dict,
+    requests_mock: Mocker,
+    build: Callable[[QuantumCircuit], Any],
+    level: int,
+) -> None:
+    c = QuantumCircuit(4)
+    build(c)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         transpiled = transpile(
@@ -1323,3 +1340,27 @@ def test_identity_layout_adds_no_reversal_on_a_target_without_q(
         optimization_level=level,
     )
     assert transpiled.count_ops()['cx'] == 1
+
+
+@pytest.mark.parametrize('level', [2, 3])
+def test_custom_gate_against_the_wiring_transpiles_without_q(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    helium_target['instructions'] = [
+        instruction
+        for instruction in helium_target['instructions']
+        if '__sx__' not in instruction['signature']
+        and '__rz__' not in instruction['signature']
+    ]
+    reversed_cx = QuantumCircuit(2, name='reversed_cx')
+    reversed_cx.cx(1, 0)
+    c = QuantumCircuit(6, 2)
+    c.cx(4, 3)
+    c.append(reversed_cx.to_gate(), [2, 1])
+    c.measure([1, 2], [0, 1])
+    transpiled = transpile(
+        c,
+        _helium_backend(helium_target, requests_mock),
+        optimization_level=level,
+    )
+    assert transpiled.count_ops()['cx'] == 2

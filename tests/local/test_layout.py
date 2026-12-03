@@ -41,3 +41,26 @@ def test_layout_matches_measured_qubits(optimization_level: int) -> None:
             physical = transpiled.find_bit(inst.qubits[0]).index
             virtual = transpiled.find_bit(inst.clbits[0]).index
             assert physical == final_layout[virtual]
+
+
+@pytest.mark.parametrize('optimization_level', [0, 1, 2, 3])
+def test_circuit_that_needs_no_swap_keeps_its_qubits(
+    optimization_level: int,
+) -> None:
+    backend = AliceBobLocalProvider().get_backend('EMU:6Q:PHYSICAL_CATS')
+    circ = QuantumCircuit(6, 2)
+    circ.initialize('0', 4)
+    circ.initialize('+', 5)
+    circ.cx(5, 4)
+    circ.measure([4, 5], [0, 1])
+    transpiled = transpile(
+        circ, backend, optimization_level=optimization_level
+    )
+    assert transpiled.layout.initial_index_layout(filter_ancillas=True) == [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+    ]
