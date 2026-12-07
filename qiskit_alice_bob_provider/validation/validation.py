@@ -85,7 +85,11 @@ def validate(
     branches are checked only if no other problem is found. With
     qnd_z_measurement, the Z measurement (mz) keeps the state of its qubit.
 
-    An empty list means that the target accepts the program."""
+    An empty list means that the target accepts the program.
+
+    Raise ValueError if qubit_lifecycle is not a QubitLifecycle or the value
+    of one."""
+    qubit_lifecycle = QubitLifecycle(qubit_lifecycle)
     entrypoints = [f for f in program.functions if pyqir.is_entry_point(f)]
     if not entrypoints:
         return [

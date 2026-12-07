@@ -14,7 +14,7 @@
 #    limitations under the License.
 ##############################################################################
 
-from typing import Optional
+from typing import Any, Optional
 
 import pytest
 
@@ -723,6 +723,24 @@ def test_a_free_qubit_stays_usable_after_a_measurement() -> None:
   ret void
 """
     assert _errors(_qir(body), qubit_lifecycle=QubitLifecycle.FREE) == []
+
+
+def test_the_value_of_a_lifecycle_selects_it() -> None:
+    body = f"""
+  {_RZ}
+  {_MEASURE}
+  ret void
+"""
+    value: Any = 'STRICT'
+    assert _errors(_qir(body), qubit_lifecycle=value) == [
+        _at_start(0, 'rz', 0)
+    ]
+
+
+def test_an_unknown_lifecycle_is_refused() -> None:
+    value: Any = 'LAX'
+    with pytest.raises(ValueError, match='LAX'):
+        _errors(_qir('  ret void\n'), qubit_lifecycle=value)
 
 
 def test_a_target_that_allows_read_result_accepts_a_branch() -> None:
