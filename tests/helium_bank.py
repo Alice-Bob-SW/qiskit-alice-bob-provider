@@ -24,6 +24,14 @@ from qiskit import QuantumCircuit
 
 import qiskit_alice_bob_provider  # noqa: F401
 
+
+def _custom_gate(c: QuantumCircuit) -> None:
+    gate = QuantumCircuit(2, name='custom')
+    gate.h(0)
+    gate.cx(0, 1)
+    c.append(gate.to_gate(), [0, 1])
+
+
 # Each entry adds one gate to a circuit of 4 qubits.
 GATES: List[Tuple[str, Callable[[QuantumCircuit], Any]]] = [
     ('h', lambda c: c.h(0)),
@@ -37,16 +45,24 @@ GATES: List[Tuple[str, Callable[[QuantumCircuit], Any]]] = [
     ('sx', lambda c: c.sx(0)),
     ('sxdg', lambda c: c.sxdg(0)),
     ('rx(0.3)', lambda c: c.rx(0.3, 0)),
+    ('rx(0)', lambda c: c.rx(0, 0)),
     ('rx(pi/2)', lambda c: c.rx(pi / 2, 0)),
     ('rx(-pi/2)', lambda c: c.rx(-pi / 2, 0)),
     ('rx(pi)', lambda c: c.rx(pi, 0)),
     ('ry(0.3)', lambda c: c.ry(0.3, 0)),
+    ('ry(0)', lambda c: c.ry(0, 0)),
+    ('ry(pi/2)', lambda c: c.ry(pi / 2, 0)),
+    ('ry(-pi/2)', lambda c: c.ry(-pi / 2, 0)),
+    ('ry(pi)', lambda c: c.ry(pi, 0)),
     ('rz(0.3)', lambda c: c.rz(0.3, 0)),
     ('cx(1,0)', lambda c: c.cx(1, 0)),
     ('cx(1,3)', lambda c: c.cx(1, 3)),
     ('cz(0,1)', lambda c: c.cz(0, 1)),
     ('cz(1,0)', lambda c: c.cz(1, 0)),
     ('swap(1,0)', lambda c: c.swap(1, 0)),
+    ('cp(0.3)', lambda c: c.cp(0.3, 0, 1)),
+    ('custom gate', _custom_gate),
+    ('barrier', lambda c: c.barrier()),
 ]
 
 
@@ -54,6 +70,24 @@ def _prepared_and_measured(state: str, measure: str) -> QuantumCircuit:
     c = QuantumCircuit(1, 1)
     c.initialize(state, 0)
     getattr(c, measure)(0, 0)
+    return c
+
+
+def _prepared_together() -> QuantumCircuit:
+    c = QuantumCircuit(3, 3)
+    c.initialize('1-0', [0, 1, 2])
+    c.measure(0, 0)
+    c.measure_x(1, 1)
+    c.measure(2, 2)
+    return c
+
+
+def _prepared_after_a_destructive_measurement() -> QuantumCircuit:
+    c = QuantumCircuit(1, 2)
+    c.initialize('+', 0)
+    c.measure_x_destructive(0, 0)
+    c.initialize('1', 0)
+    c.measure(0, 1)
     return c
 
 
@@ -92,10 +126,10 @@ def _ramsey() -> QuantumCircuit:
     return c
 
 
-def _idle() -> QuantumCircuit:
+def _idle(nanoseconds: int) -> QuantumCircuit:
     c = QuantumCircuit(1, 1)
     c.initialize('+', 0)
-    c.delay(100, 0, unit='ns')
+    c.delay(nanoseconds, 0, unit='ns')
     c.measure_x(0, 0)
     return c
 
@@ -130,11 +164,18 @@ CIRCUITS: List[
         lambda: _prepared_and_measured('+', 'measure_x_destructive'),
         {'0'},
     ),
+    ('initialize on 3 qubits', _prepared_together, {'110'}),
+    (
+        'preparation after a destructive measurement',
+        _prepared_after_a_destructive_measurement,
+        {'10'},
+    ),
     ('reset in the middle', _reset_in_the_middle, {'01'}),
     ('gate after a Z measurement', _gate_after_a_z_measurement, {'10'}),
     ('GHZ on 6 qubits', lambda: _ghz(6), {'0' * 6, '1' * 6}),
     ('GHZ on 18 qubits', lambda: _ghz(18), {'0' * 18, '1' * 18}),
     ('Ramsey', _ramsey, None),
-    ('idle', _idle, {'0'}),
+    ('idle for 100 ns', lambda: _idle(100), {'0'}),
+    ('idle for 0 ns', lambda: _idle(0), {'0'}),
     ('repetition code', _repetition_code, {'0' * 7}),
 ]

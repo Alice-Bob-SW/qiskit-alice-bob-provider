@@ -20,13 +20,8 @@ from typing import Any, Callable, Optional, Set
 import pytest
 from helium_bank import CIRCUITS, GATES
 from qiskit import QuantumCircuit, transpile
-from qiskit.transpiler import PassManager
 
 from qiskit_alice_bob_provider import AliceBobLocalProvider
-from qiskit_alice_bob_provider.plugins.state_preparation import (
-    EnsurePreparationPass,
-)
-from qiskit_alice_bob_provider.qir import circuit_to_qir
 from qiskit_alice_bob_provider.validation import helium_description, load_qir
 
 
@@ -62,9 +57,8 @@ def test_the_validation_accepts_each_transpiled_circuit(
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         transpiled = transpile(build(), backend, optimization_level=level)
-    sent = PassManager([EnsurePreparationPass()]).run(transpiled)
-    program = load_qir(circuit_to_qir(sent))
-    assert helium_description().validate_program(program) == []
+        _, qir, _ = backend._prepare_run(transpiled, {})
+    assert helium_description().validate_program(load_qir(qir)) == []
 
 
 @pytest.mark.parametrize('level', [0, 1, 2, 3])
@@ -81,5 +75,5 @@ def test_each_circuit_gives_its_outcomes(
         warnings.simplefilter('ignore')
         transpiled = transpile(build(), backend, optimization_level=level)
         counts = backend.run(transpiled, shots=200).result().get_counts()
-    assert set(counts) <= outcomes
+    assert set(counts) == outcomes
     assert sum(counts.values()) == 200
