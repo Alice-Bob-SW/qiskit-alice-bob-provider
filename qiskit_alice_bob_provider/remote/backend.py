@@ -19,6 +19,7 @@ from typing import Any, Dict, Tuple
 import numpy as np
 from pydantic.alias_generators import to_camel, to_snake
 from qiskit import QuantumCircuit
+from qiskit.circuit import Instruction, Reset
 from qiskit.converters import circuit_to_dag
 from qiskit.providers import BackendV2, Options
 from qiskit.transpiler import PassManager, Target
@@ -79,6 +80,11 @@ class AliceBobTargetBackend(BackendV2):
         update_options_object(self.options, option_updates)
         return self.options
 
+    def _preparation(self) -> Instruction:
+        """Return the preparation that a run gives to a qubit whose first
+        operation is not a preparation."""
+        return Reset()
+
     def _prepare_run(
         self, run_input: QuantumCircuit, option_updates: Dict[str, Any]
     ) -> Tuple[QuantumCircuit, str, Dict]:
@@ -92,7 +98,9 @@ class AliceBobTargetBackend(BackendV2):
                 'Experiments input not supported by the Alice & Bob provider. '
                 'Please provide an instance of QuantumCircuit.'
             )
-        run_input = PassManager([EnsurePreparationPass()]).run(run_input)
+        run_input = PassManager(
+            [EnsurePreparationPass(self._preparation)]
+        ).run(run_input)
         qir = circuit_to_qir(run_input)
         # Copy value instead of reference to avoid modifying backend options
         # definitively

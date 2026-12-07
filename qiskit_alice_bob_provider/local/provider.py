@@ -168,6 +168,7 @@ class AliceBobLocalProvider:
         self,
         name: Literal['EMU:18Q:HELIUM_NOISELESS'],
         *,
+        verbose: bool = True,
         shots: Optional[int] = None,
         memory: Optional[bool] = None,
     ) -> AliceBobLocalHeliumBackend:
@@ -198,10 +199,11 @@ class AliceBobLocalProvider:
         return self._backend_builders[name](**processor_kwargs)
 
     def build_helium_backend(
-        self, name: str, **options: Any
+        self, name: str, verbose: bool = True, **options: Any
     ) -> AliceBobLocalHeliumBackend:
         """Build the emulator of the Helium target, with no noise. The
-        options are the backend options: `shots` and `memory`."""
+        options are the backend options: `shots` and `memory`. `verbose` has
+        no effect: the emulator prints nothing about its jobs."""
         backend = AliceBobLocalHeliumBackend(name, helium_description())
         backend.update_options(
             {key: value for key, value in options.items() if value is not None}

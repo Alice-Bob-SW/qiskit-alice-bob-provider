@@ -214,6 +214,12 @@ def test_get_backend_sets_the_default_options() -> None:
     assert _run(backend, _transpiled(backend, c)) == {'0': 50}
 
 
+@pytest.mark.parametrize('verbose', [True, False])
+def test_get_backend_accepts_the_verbose_argument(verbose: bool) -> None:
+    backend = AliceBobLocalProvider().get_backend(_NAME, verbose=verbose)
+    assert backend.name == _NAME
+
+
 def test_get_backend_refuses_a_processor_argument() -> None:
     with pytest.raises(ValueError, match='average_nb_photons'):
         AliceBobLocalProvider().get_backend(_NAME, average_nb_photons=4)
@@ -256,6 +262,25 @@ def test_a_gate_that_is_not_native_is_refused(backend, monkeypatch) -> None:
     assert _refusal(backend, c, monkeypatch) == [
         'The operation __quantum__qis__h__body is not allowed on this target.'
     ]
+
+
+def test_a_circuit_that_is_not_transpiled_gets_no_reset(
+    backend, monkeypatch
+) -> None:
+    c = QuantumCircuit(1, 1)
+    c.h(0)
+    c.measure(0, 0)
+    assert _refusal(backend, c, monkeypatch) == [
+        'The operation __quantum__qis__h__body is not allowed on this target.'
+    ]
+
+
+def test_a_native_circuit_runs_with_no_transpilation(backend) -> None:
+    c = QuantumCircuit(1, 1)
+    c.delay(100, 0, unit='ns')
+    c.initialize('1', 0)
+    c.measure(0, 0)
+    assert _run(backend, c, shots=50) == {'1': 50}
 
 
 def test_a_cnot_against_the_wiring_is_refused(backend, monkeypatch) -> None:
