@@ -147,17 +147,11 @@ class IdentityLayoutPass(TransformationPass):
     and they can choose another layout. This pass replaces that layout, and
     moves the final permutation of the qubits with it. A circuit with SWAP
     gates from the routing is moved too if it still fits.
-
-    On a target with no Q gate, it also keeps the layout of Qiskit if a
-    two-qubit gate then goes against the coupling map: such a target can have
-    no gate to reverse it.
     """
 
-    def __init__(self, coupling_map: CouplingMap, target: Target):
+    def __init__(self, coupling_map: CouplingMap):
         super().__init__()
         self._check_map = CheckMap(coupling_map)
-        self._check_direction = CheckGateDirection(coupling_map, target=target)
-        self._has_q = 'sx' in target
 
     def run(self, dag: DAGCircuit) -> DAGCircuit:
         layout = self.property_set['layout']
@@ -178,10 +172,6 @@ class IdentityLayoutPass(TransformationPass):
         self._check_map.run(moved)
         if not self._check_map.property_set['is_swap_mapped']:
             return dag
-        if not self._has_q:
-            self._check_direction.run(moved)
-            if not self._check_direction.property_set['is_direction_mapped']:
-                return dag
         identity = Layout({target[old]: bit for bit, old in physical.items()})
         for register in layout.get_registers():
             identity.add_register(register)
@@ -563,8 +553,9 @@ class ReverseCnotPass(TransformationPass):
 class StatePreparationPlugin(PassManagerStagePlugin):
     """A translation plugin built on top of the base translator plugin with
     the extra operations:
-    - Put each qubit of the circuit on the physical qubit with the same index
-      if the circuit then needs no SWAP and the user gave no initial layout.
+    - On a target with a Q gate, put each qubit of the circuit on the
+      physical qubit with the same index if the circuit then needs no SWAP
+      and the user gave no initial layout.
     - Ensure all qubits are initialized with a known state among 0, 1, +, -.
     - Format and break down the initialize gates.
     - Use the destructive X measurement of a target that has no other one.
@@ -589,12 +580,10 @@ class StatePreparationPlugin(PassManagerStagePlugin):
         if (
             pass_manager_config.coupling_map is not None
             and pass_manager_config.initial_layout is None
+            and 'sx' in pass_manager_config.target
         ):
             custom_pm.append(
-                IdentityLayoutPass(
-                    pass_manager_config.coupling_map,
-                    pass_manager_config.target,
-                )
+                IdentityLayoutPass(pass_manager_config.coupling_map)
             )
         custom_pm.append(EnsurePreparationPass(lambda: Initialize('0')))
         custom_pm.append(IntToLabelInitializePass())

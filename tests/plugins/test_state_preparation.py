@@ -9,7 +9,6 @@ from qiskit.transpiler import (
     Layout,
     PassManager,
     PassManagerConfig,
-    Target,
     TranspilerError,
 )
 from qiskit.transpiler.passes import (
@@ -218,41 +217,21 @@ def test_swap_direction(
 
 
 @pytest.mark.parametrize(
-    'edges, basis, gate, layout, expected',
+    'edges, gate, layout, expected',
     [
-        (
-            [(0, 1), (1, 0), (1, 2), (2, 1)],
-            ['sx', 'cx'],
-            (0, 1),
-            [2, 1],
-            (0, 1),
-        ),
-        (
-            [(0, 1), (1, 0), (1, 2), (2, 1)],
-            ['sx', 'cx'],
-            (0, 2),
-            [0, 2, 1],
-            (0, 1),
-        ),
-        ([(0, 1)], ['sx', 'cx'], (1, 0), [1, 0], (1, 0)),
-        ([(0, 1)], ['x', 'cx'], (1, 0), [1, 0], (0, 1)),
+        ([(0, 1), (1, 0), (1, 2), (2, 1)], (0, 1), [2, 1], (0, 1)),
+        ([(0, 1), (1, 0), (1, 2), (2, 1)], (0, 2), [0, 2, 1], (0, 1)),
+        ([(0, 1)], (1, 0), [1, 0], (1, 0)),
     ],
-    ids=[
-        'fits',
-        'needs a swap',
-        'against the wiring with Q',
-        'against the wiring with no Q',
-    ],
+    ids=['fits', 'needs a swap', 'against the wiring'],
 )
 def test_identity_layout(
     edges: List[Tuple[int, int]],
-    basis: List[str],
     gate: Tuple[int, int],
     layout: List[int],
     expected: Tuple[int, int],
 ) -> None:
     coupling_map = CouplingMap(edges)
-    target = Target.from_configuration(basis, coupling_map=coupling_map)
     circ = QuantumCircuit(len(layout))
     circ.cx(*gate)
     pm = PassManager(
@@ -261,7 +240,7 @@ def test_identity_layout(
             FullAncillaAllocation(coupling_map),
             EnlargeWithAncilla(),
             ApplyLayout(),
-            IdentityLayoutPass(coupling_map, target),
+            IdentityLayoutPass(coupling_map),
         ]
     )
     transpiled = pm.run(circ)

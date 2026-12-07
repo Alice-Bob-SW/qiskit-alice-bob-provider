@@ -1233,6 +1233,9 @@ def test_circuit_that_needs_a_swap_can_move(
         optimization_level=level,
     )
     assert transpiled.count_ops() == {'initialize': 2, 'cx': 1}
+    assert transpiled.layout.initial_index_layout(
+        filter_ancillas=True
+    ) != list(range(18))
 
 
 @pytest.mark.parametrize('level', [0, 1, 2, 3])
