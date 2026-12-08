@@ -51,11 +51,12 @@ def generate_if_circuit():
 def generate_while_circuit():
     while_circ = QuantumCircuit(qreg, creg)
     while_circ.name = 'While'
-    while_circ.z(qreg[0])  # Ensure q[0] is initially |1>
+    while_circ.initialize('1', qreg[0])  # Ensure q[0] is initially |1>
     while_circ.measure(qreg[0], creg[0])
 
     with while_circ.while_loop((creg[0], 1)):
         while_circ.rz(np.pi, qreg[0])
+        while_circ.initialize('0', qreg[0])
         while_circ.measure(qreg[0], creg[0])
     return while_circ
 
