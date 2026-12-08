@@ -27,7 +27,7 @@ from ..processor.description import ProcessorDescription
 from ..processor.utils import get_init_params
 from .job import ProcessorSimulationJob
 from .quantum_errors import build_quantum_error_passes
-from .readout_errors import build_readout_noise_model
+from .readout_errors import build_readout_error_passes
 from .target import processor_to_target
 
 
@@ -95,9 +95,11 @@ class ProcessorSimulator(BackendV2):
         self._execution_backend = execution_backend
         self._execution_backend.set_option('n_qubits', self._target.num_qubits)
         self._noise_pass_manager = PassManager(
-            build_quantum_error_passes(processor)
+            [
+                *build_quantum_error_passes(processor),
+                *build_readout_error_passes(processor),
+            ]
         )
-        self._noise_model = build_readout_noise_model(processor)
         self._scheduling_stage_plugin = scheduling_stage_plugin
         self._translation_stage_plugin = translation_stage_plugin
 
@@ -195,8 +197,8 @@ class ProcessorSimulator(BackendV2):
             for c in circuits
         ]
 
-        # This step inserts all the quantum errors Kraus maps into the
-        # circuits.
+        # This step inserts all the quantum errors Kraus maps and the readout
+        # errors into the circuits.
         noisy_circuits = self._noise_pass_manager.run(opened)
 
         # Instructions that cannot be simulated remain in the circuit after
@@ -234,9 +236,7 @@ class ProcessorSimulator(BackendV2):
             for c in noisy_circuits
         ]
 
-        job = self._execution_backend.run(
-            decomposed, noise_model=self._noise_model, **options
-        )
+        job = self._execution_backend.run(decomposed, **options)
 
         return ProcessorSimulationJob(
             backend=self,

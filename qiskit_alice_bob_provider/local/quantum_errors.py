@@ -41,8 +41,8 @@ def build_quantum_error_passes(
     quantum processor.
 
     Note that the readout errors are not inserted by these transpilation
-    passes. Readout errors are handled separately and are contained in the
-    simulation NoiseModel.
+    passes. Readout errors are handled separately.
+    See module `readout_errors.py`.
     """
 
     if getattr(processor, 'noiseless', False):

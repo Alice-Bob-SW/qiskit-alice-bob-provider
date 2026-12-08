@@ -253,6 +253,8 @@ class ConflictingReadoutErrorsProcessor(ProcessorDescription):
     def all_instructions(self) -> Iterator[InstructionProperties]:
         yield InstructionProperties(name='p+', params=[], qubits=(0,))
         yield InstructionProperties(name='p-', params=[], qubits=(0,))
+        yield InstructionProperties(name='p0', params=[], qubits=(0,))
+        yield InstructionProperties(name='p1', params=[], qubits=(0,))
         yield InstructionProperties(
             name='mx', params=[], qubits=(0,), readout_errors=[1, 0]
         )
@@ -263,13 +265,13 @@ class ConflictingReadoutErrorsProcessor(ProcessorDescription):
     def apply_instruction(
         self, name: str, qubits: Tuple[int, ...], params: List[float]
     ) -> AppliedInstruction:
-        if name == 'mx':
+        if name in {'mx', 'mz'}:
             return AppliedInstruction(
                 duration=1e4,
                 quantum_errors=None,
                 readout_errors=None,
             )
-        elif name in {'p+', 'p-'}:
+        elif name in {'p+', 'p-', 'p0', 'p1'}:
             return AppliedInstruction(
                 duration=1e2,
                 quantum_errors=None,
