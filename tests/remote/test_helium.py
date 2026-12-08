@@ -935,6 +935,7 @@ def test_y_rotation_is_kept_on_a_target_that_has_it(
     [
         ('cx', (1, 0), _H + [_CX] + _H, _H + [_CX] + _H),
         ('cz', (0, 1), [_CX], _H + [_CX] + _H),
+        ('cz', (1, 0), [_CX], _H + [_CX] + _H),
         (
             'swap',
             (0, 1),

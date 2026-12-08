@@ -25,7 +25,7 @@ from qiskit_alice_bob_provider.plugins.state_preparation import (
     IdentityLayoutPass,
     IntToLabelInitializePass,
     StatePreparationPlugin,
-    SwapDirectionPass,
+    SymmetricGateDirectionPass,
 )
 
 
@@ -197,7 +197,9 @@ def test_unroll_custom_definitions() -> None:
     ],
     ids=['against', 'along', 'both directions', 'not wired', 'no map'],
 )
-def test_swap_direction(
+@pytest.mark.parametrize('gate', ['swap', 'cz'])
+def test_symmetric_gate_direction(
+    gate: str,
     edges: Optional[List[Tuple[int, int]]],
     qubits: Tuple[int, int],
     expected: Tuple[int, int],
@@ -205,15 +207,17 @@ def test_swap_direction(
     coupling_map = CouplingMap(edges) if edges else None
     circ = QuantumCircuit(3)
     circ.h(2)
-    circ.swap(*qubits)
-    transpiled = PassManager([SwapDirectionPass(coupling_map)]).run(circ)
-    swaps = [
+    getattr(circ, gate)(*qubits)
+    transpiled = PassManager([SymmetricGateDirectionPass(coupling_map)]).run(
+        circ
+    )
+    pairs = [
         tuple(transpiled.find_bit(qubit).index for qubit in instruction.qubits)
         for instruction in transpiled.data
-        if instruction.name == 'swap'
+        if instruction.name == gate
     ]
-    assert swaps == [expected]
-    assert transpiled.count_ops() == {'h': 1, 'swap': 1}
+    assert pairs == [expected]
+    assert transpiled.count_ops() == {'h': 1, gate: 1}
 
 
 @pytest.mark.parametrize(

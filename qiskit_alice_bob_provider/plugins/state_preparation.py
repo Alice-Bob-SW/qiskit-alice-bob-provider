@@ -424,12 +424,14 @@ class RefuseAfterDestructiveMeasurementPass(AnalysisPass):
                     measured[qubit] = node.name
 
 
-class SwapDirectionPass(TransformationPass):
-    """Orders the qubits of each SWAP along a direction of the coupling map.
+class SymmetricGateDirectionPass(TransformationPass):
+    """Orders the qubits of each SWAP and each CZ along a direction of the
+    coupling map.
 
     The translation writes `swap(a, b)` as `cx(a, b)`, `cx(b, a)`,
-    `cx(a, b)`. With `a` as the control of the wired CNOT, the translation
-    reverses one CNOT of the SWAP and not two.
+    `cx(a, b)`, and `cz(a, b)` as `h(b)`, `cx(a, b)`, `h(b)`. With `a` as
+    the control of the wired CNOT, the translation reverses one CNOT of the
+    SWAP and not two, and no CNOT of the CZ.
     """
 
     def __init__(self, coupling_map: Optional[CouplingMap]):
@@ -437,7 +439,7 @@ class SwapDirectionPass(TransformationPass):
         self._edges = set(coupling_map.get_edges()) if coupling_map else set()
 
     def run(self, dag: DAGCircuit) -> DAGCircuit:
-        for node in dag.named_nodes('swap'):
+        for node in dag.named_nodes('swap', 'cz'):
             first, second = (dag.find_bit(q).index for q in node.qargs)
             if (first, second) in self._edges:
                 continue
@@ -513,8 +515,8 @@ class StatePreparationPlugin(PassManagerStagePlugin):
     - Rewrite X and Y preparations, measurements and rotations into Z ones
       and Q gates on a target with Q that does not announce them.
     - Ensure we unroll custom gate definitions before applying synthesis.
-    - Order the qubits of each SWAP along a direction of a directed coupling
-      map.
+    - Order the qubits of each SWAP and each CZ along a direction of a
+      directed coupling map.
     - Reverse the CNOTs that are not in a direction of a directed coupling
       map.
     - Apply a layout embedding from the target's coupling map if the circuit
@@ -633,7 +635,9 @@ class StatePreparationPlugin(PassManagerStagePlugin):
         ]
         if need_synthesis:
             translate.append(_get_unitary_synthesis(pass_manager_config))
-        custom_pm.append(SwapDirectionPass(pass_manager_config.coupling_map))
+        custom_pm.append(
+            SymmetricGateDirectionPass(pass_manager_config.coupling_map)
+        )
         custom_pm.append(translate)
 
         coupling_map = pass_manager_config.coupling_map
