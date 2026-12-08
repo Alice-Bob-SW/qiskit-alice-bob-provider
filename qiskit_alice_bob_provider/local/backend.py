@@ -14,10 +14,10 @@
 #    limitations under the License.
 ##############################################################################
 
-from typing import List, Optional, Union
+from typing import List, Optional, Set, Union
 
 from qiskit import QuantumCircuit
-from qiskit.circuit import CONTROL_FLOW_OP_NAMES
+from qiskit.circuit import CONTROL_FLOW_OP_NAMES, ControlFlowOp
 from qiskit.providers import BackendV2, Options
 from qiskit.transpiler import PassManager, Target
 from qiskit_aer import AerSimulator
@@ -29,6 +29,16 @@ from .job import ProcessorSimulationJob
 from .quantum_errors import build_quantum_error_passes
 from .readout_errors import build_readout_noise_model
 from .target import processor_to_target
+
+
+def _instruction_names(circuit: QuantumCircuit) -> Set[str]:
+    names = set()
+    for instruction in circuit.data:
+        names.add(instruction.operation.name)
+        if isinstance(instruction.operation, ControlFlowOp):
+            for block in instruction.operation.blocks:
+                names |= _instruction_names(block)
+    return names
 
 
 class ProcessorSimulator(BackendV2):
@@ -193,6 +203,9 @@ class ProcessorSimulator(BackendV2):
         # the previous step. For example: Initialize(+), MeasureX().
         # Decomposing the circuits ensures those instructions are decomposed
         # into smaller instructions that the simulator can work with.
+        # The first call to decompose() keeps each instruction that the
+        # execution backend knows, but not 'initialize'. The stabilizer
+        # method of Aer identifies a Clifford gate by its name.
         # We then need to decompose once again the 'state_preparation' gate
         # introduced when decomposing the 'initialize' gate. The second call to
         # decompose() will decompose them into their clifford representation.
@@ -203,8 +216,16 @@ class ProcessorSimulator(BackendV2):
         # this stage the noise has already been inserted and all
         # transformations done by the Qiskit transpiler don't change the
         # simulation results.
+        kept = set(self._execution_backend.target.operation_names) - {
+            'initialize'
+        }
         decomposed = [
-            c.decompose().decompose(
+            c.decompose(
+                gates_to_decompose=[
+                    *(_instruction_names(c) - kept),
+                    *CONTROL_FLOW_OP_NAMES,
+                ]
+            ).decompose(
                 gates_to_decompose=[
                     'state_preparation',
                     *CONTROL_FLOW_OP_NAMES,

@@ -323,3 +323,19 @@ def test_large_processor() -> None:
     circ.delay(1, 0, unit='s')
     circ.measure(0, 0)
     backend.run(transpile(circ, backend))
+
+
+@pytest.mark.parametrize('gate', ['x', 'rz'])
+def test_a_clifford_gate_keeps_the_stabilizer_method(gate: str) -> None:
+    backend = ProcessorSimulator(SimpleProcessor())
+    circ = QuantumCircuit(1, 1)
+    circ.initialize('0', 0)
+    if gate == 'x':
+        circ.x(0)
+    else:
+        circ.rz(np.pi / 2, 0)
+    circ.measure(0, 0)
+    transpiled = transpile(circ, backend, optimization_level=0)
+    job = backend.run(transpiled, shots=1)
+    assert gate in job.noisy_circuits()[0].count_ops()
+    assert job.result().results[0].metadata['method'] == 'stabilizer'
