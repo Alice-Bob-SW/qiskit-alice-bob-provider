@@ -339,3 +339,55 @@ def test_a_clifford_gate_keeps_the_stabilizer_method(gate: str) -> None:
     job = backend.run(transpiled, shots=1)
     assert gate in job.noisy_circuits()[0].count_ops()
     assert job.result().results[0].metadata['method'] == 'stabilizer'
+
+
+class _NoisyMeasurementOnQubit1Processor(ProcessorDescription):
+    clock_cycle = 1
+
+    def all_instructions(self) -> Iterator[InstructionProperties]:
+        for qubit in range(2):
+            for name in ('p0', 'p1', 'p+', 'p-', 'mz', 'mx'):
+                yield InstructionProperties(
+                    name=name, params=[], qubits=(qubit,)
+                )
+
+    def apply_instruction(
+        self, name: str, qubits: Tuple[int, ...], params: List[float]
+    ) -> AppliedInstruction:
+        errors = {'mz': {'X': 1.0}, 'mx': {'Z': 1.0}}.get(name)
+        return AppliedInstruction(
+            duration=1e3,
+            quantum_errors=pauli_errors_to_chi(errors)
+            if errors and qubits == (1,)
+            else None,
+            readout_errors=None,
+        )
+
+
+@pytest.mark.parametrize('block', ['if', 'else', 'nested'])
+@pytest.mark.parametrize(
+    ['measure', 'reads_1', 'reads_0'],
+    [('measure', '1', '0'), ('measure_x', '-', '+')],
+)
+def test_a_measurement_inside_a_control_flow_block_has_its_error(
+    block: str, measure: str, reads_1: str, reads_0: str
+) -> None:
+    backend = ProcessorSimulator(_NoisyMeasurementOnQubit1Processor())
+    circ = QuantumCircuit(2, 2)
+    circ.initialize(reads_1, 0)
+    circ.initialize(reads_0, 1)
+    getattr(circ, measure)(0, 0)
+    if block == 'if':
+        with circ.if_test((circ.clbits[0], 1)):
+            getattr(circ, measure)(1, 1)
+    elif block == 'else':
+        with circ.if_test((circ.clbits[0], 0)) as else_:
+            getattr(circ, measure)(0, 1)
+        with else_:
+            getattr(circ, measure)(1, 1)
+    else:
+        with circ.if_test((circ.clbits[0], 1)):
+            with circ.if_test((circ.clbits[0], 1)):
+                getattr(circ, measure)(1, 1)
+    counts = backend.run(circ, shots=10).result().get_counts()
+    assert set(counts) == {'11'}

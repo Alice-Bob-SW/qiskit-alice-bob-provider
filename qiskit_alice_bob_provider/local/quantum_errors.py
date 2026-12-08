@@ -16,12 +16,13 @@
 
 from typing import Callable, Dict, List, Optional, Sequence
 
-from qiskit.circuit import Delay, Instruction, QuantumCircuit
+from qiskit.circuit import ControlFlowOp, Delay, Instruction, QuantumCircuit
 from qiskit.circuit.equivalence_library import (
     EquivalenceLibrary,
     SessionEquivalenceLibrary,
 )
 from qiskit.circuit.library import IGate, Initialize
+from qiskit.converters import circuit_to_dag, dag_to_circuit
 from qiskit.dagcircuit import DAGCircuit
 from qiskit.quantum_info import Chi
 from qiskit.transpiler import TransformationPass
@@ -81,6 +82,11 @@ class _MeasureMarkerGate(IGate):
     instruction's quantum error after the marker gate. This is a trick that we
     may not need in the future, depending on the evolution of Qiskit."""
 
+    # Qiskit replaces a standard gate with its base class when it copies a
+    # circuit. With this value, the marker is not a standard gate and it
+    # keeps its type.
+    _standard_gate = None
+
     def __init__(self, label: Optional[str] = None):
         super().__init__(label=label)
 
@@ -138,6 +144,13 @@ class _AddMeasureMarkerPass(TransformationPass):
     def run(self, dag: DAGCircuit) -> DAGCircuit:
         marked_instructions = set(_marker_gate_types.keys())
         for node in dag.topological_op_nodes():
+            if isinstance(node.op, ControlFlowOp):
+                blocks = [
+                    dag_to_circuit(self.run(circuit_to_dag(block)))
+                    for block in node.op.blocks
+                ]
+                dag.substitute_node(node, node.op.replace_blocks(blocks))
+                continue
             if node.name not in marked_instructions:
                 continue
             new_dag = DAGCircuit()
