@@ -2,8 +2,9 @@ import warnings
 from typing import Iterator, List, Tuple
 
 import pytest
-from qiskit import QuantumCircuit
+from qiskit import QuantumCircuit, transpile
 
+from qiskit_alice_bob_provider import AliceBobLocalProvider
 from qiskit_alice_bob_provider.local.backend import ProcessorSimulator
 from qiskit_alice_bob_provider.local.readout_errors import (
     build_readout_error_passes,
@@ -244,3 +245,19 @@ def test_measure_x_destructive_runs_inside_a_control_flow_block() -> None:
         circ.measure_x_destructive(1, 1)
     counts = backend.run(circ, shots=1).result().get_counts()
     assert counts.keys() == {'01'}
+
+
+@pytest.mark.parametrize(
+    ['state', 'wrong', 'rate'], [('+', '1', 0.02), ('-', '0', 0.06)]
+)
+def test_lescanne_2020_has_a_readout_error_on_the_x_measurement(
+    state: str, wrong: str, rate: float
+) -> None:
+    backend = AliceBobLocalProvider().get_backend('EMU:1Q:LESCANNE_2020')
+    shots = 20000
+    circ = QuantumCircuit(1, 1)
+    circ.initialize(state, 0)
+    circ.measure_x(0, 0)
+    job = backend.run(transpile(circ, backend), shots=shots, seed_simulator=1)
+    counts = job.result().get_counts()
+    assert counts.get(wrong, 0) / shots == pytest.approx(rate, abs=0.006)

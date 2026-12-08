@@ -9858,6 +9858,10 @@
           "duration": 0.0,
           "params": {}
         }
+      ],
+      "readout_errors": [
+        0.02,
+        0.06
       ]
     },
     {
