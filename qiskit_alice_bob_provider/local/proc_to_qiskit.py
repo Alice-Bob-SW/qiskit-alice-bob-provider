@@ -22,7 +22,7 @@ from qiskit.circuit.library.standard_gates import (
     get_standard_gate_name_mapping,
 )
 
-from ..custom_instructions import MeasureX
+from ..custom_instructions import MeasureX, MeasureY
 from ..processor.description import InstructionProperties
 
 
@@ -60,8 +60,9 @@ _known_no_arg_unitaries: Dict[str, type] = {
 _known_rotations: Dict[str, type] = {
     name: _standard_gates[name].__class__ for name in ['rx', 'ry', 'rz']
 }
-_known_preparations: List[str] = ['p0', 'p+', 'p1', 'p-']
+_known_preparations: List[str] = ['p0', 'p+', 'p1', 'p-', 'pr', 'pl']
 _known_measurements: Dict[str, type] = {
     'mz': Measure,
     'mx': MeasureX,
+    'my': MeasureY,
 }

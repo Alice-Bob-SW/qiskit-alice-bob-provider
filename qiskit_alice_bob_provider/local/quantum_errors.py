@@ -99,6 +99,13 @@ class _MxMarkerGate(_MeasureMarkerGate):
         super().__init__(label=label)
 
 
+class _MyMarkerGate(_MeasureMarkerGate):
+    """A virtual gate that is inserted before every MeasureY"""
+
+    def __init__(self, label: Optional[str] = None):
+        super().__init__(label=label)
+
+
 class _MzMarkerGate(_MeasureMarkerGate):
     """A virtual gate that is inserted before every MeasureZ"""
 
@@ -109,6 +116,7 @@ class _MzMarkerGate(_MeasureMarkerGate):
 _marker_gate_types: Dict[str, type] = {
     'measure': _MzMarkerGate,
     'measure_x': _MxMarkerGate,
+    'measure_y': _MyMarkerGate,
 }
 
 

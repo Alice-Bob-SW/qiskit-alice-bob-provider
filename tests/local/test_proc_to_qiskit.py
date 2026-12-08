@@ -2,7 +2,7 @@ import pytest
 from qiskit.circuit import Delay, Instruction, Parameter
 from qiskit.circuit.library import CXGate, Initialize, RYGate, XGate
 
-from qiskit_alice_bob_provider.custom_instructions import MeasureX
+from qiskit_alice_bob_provider.custom_instructions import MeasureX, MeasureY
 from qiskit_alice_bob_provider.local.proc_to_qiskit import (
     processor_to_qiskit_instruction,
 )
@@ -60,6 +60,25 @@ def test_measure() -> None:
             InstructionProperties('mx', (0,), [])
         ),
         expected=MeasureX(),
+    )
+
+
+def test_y_measure() -> None:
+    _compare_instructions(
+        computed=processor_to_qiskit_instruction(
+            InstructionProperties('my', (0,), [])
+        ),
+        expected=MeasureY(),
+    )
+
+
+@pytest.mark.parametrize(['name', 'state'], [('pr', 'r'), ('pl', 'l')])
+def test_y_initialize(name: str, state: str) -> None:
+    _compare_instructions(
+        computed=processor_to_qiskit_instruction(
+            InstructionProperties(name, (0,), [])
+        ),
+        expected=Initialize(state),
     )
 
 
