@@ -29,6 +29,8 @@ from ..processor.description import ProcessorDescription
 from .instruction_durations import ProcessorInstructionDurations
 from .proc_to_qiskit import processor_to_qiskit_instruction
 
+_PREPARATION_MARKERS = {'prepare_x': {'p+', 'p-'}, 'prepare_y': {'pr', 'pl'}}
+
 
 def processor_to_target(processor: ProcessorDescription) -> Target:
     """Create a Qiskit Target from a ProcessorDescription
@@ -105,6 +107,14 @@ def processor_to_target(processor: ProcessorDescription) -> Target:
             properties=properties,
             name=qiskit_instr.name,
         )
+    # The translation plugin keeps an X or a Y preparation only for a target
+    # that has the name `prepare_x` or `prepare_y`. A target has one
+    # `initialize` instruction for all the states, so it cannot show which
+    # states the processor prepares.
+    names = {instruction.name for instruction in processor.all_instructions()}
+    for marker, preparations in _PREPARATION_MARKERS.items():
+        if preparations <= names:
+            target.add_instruction(Instruction(marker, 1, 0, []), name=marker)
     # Add essential control flow operations to the target
     # framework because it doesn't include control
     # flow operations by default.
