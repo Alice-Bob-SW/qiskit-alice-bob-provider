@@ -346,7 +346,7 @@ class _NoisyMeasurementOnQubit1Processor(ProcessorDescription):
 
     def all_instructions(self) -> Iterator[InstructionProperties]:
         for qubit in range(2):
-            for name in ('p0', 'p1', 'p+', 'p-', 'mz', 'mx'):
+            for name in ('p0', 'p1', 'p+', 'p-', 'pr', 'pl', 'mz', 'mx', 'my'):
                 yield InstructionProperties(
                     name=name, params=[], qubits=(qubit,)
                 )
@@ -354,7 +354,9 @@ class _NoisyMeasurementOnQubit1Processor(ProcessorDescription):
     def apply_instruction(
         self, name: str, qubits: Tuple[int, ...], params: List[float]
     ) -> AppliedInstruction:
-        errors = {'mz': {'X': 1.0}, 'mx': {'Z': 1.0}}.get(name)
+        errors = {'mz': {'X': 1.0}, 'mx': {'Z': 1.0}, 'my': {'X': 1.0}}.get(
+            name
+        )
         return AppliedInstruction(
             duration=1e3,
             quantum_errors=pauli_errors_to_chi(errors)
@@ -364,13 +366,26 @@ class _NoisyMeasurementOnQubit1Processor(ProcessorDescription):
         )
 
 
-@pytest.mark.parametrize('block', ['if', 'else', 'nested'])
+@pytest.mark.parametrize(
+    ['block', 'expected'],
+    [
+        ('if', '11'),
+        ('else', '11'),
+        ('nested', '11'),
+        ('switch', '11'),
+        ('while', '10'),
+    ],
+)
 @pytest.mark.parametrize(
     ['measure', 'reads_1', 'reads_0'],
-    [('measure', '1', '0'), ('measure_x', '-', '+')],
+    [
+        ('measure', '1', '0'),
+        ('measure_x', '-', '+'),
+        ('measure_y', 'l', 'r'),
+    ],
 )
 def test_a_measurement_inside_a_control_flow_block_has_its_error(
-    block: str, measure: str, reads_1: str, reads_0: str
+    block: str, expected: str, measure: str, reads_1: str, reads_0: str
 ) -> None:
     backend = ProcessorSimulator(_NoisyMeasurementOnQubit1Processor())
     circ = QuantumCircuit(2, 2)
@@ -385,9 +400,18 @@ def test_a_measurement_inside_a_control_flow_block_has_its_error(
             getattr(circ, measure)(0, 1)
         with else_:
             getattr(circ, measure)(1, 1)
-    else:
+    elif block == 'nested':
         with circ.if_test((circ.clbits[0], 1)):
             with circ.if_test((circ.clbits[0], 1)):
                 getattr(circ, measure)(1, 1)
+    elif block == 'switch':
+        with circ.switch(circ.clbits[0]) as case:
+            with case(1):
+                getattr(circ, measure)(1, 1)
+    else:
+        with circ.while_loop((circ.clbits[0], 1)):
+            getattr(circ, measure)(1, 1)
+            circ.initialize(reads_0, 0)
+            getattr(circ, measure)(0, 0)
     counts = backend.run(circ, shots=10).result().get_counts()
-    assert set(counts) == {'11'}
+    assert set(counts) == {expected}
