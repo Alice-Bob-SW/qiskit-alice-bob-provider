@@ -55,7 +55,6 @@ def generate_while_circuit():
     while_circ.measure(qreg[0], creg[0])
 
     with while_circ.while_loop((creg[0], 1)):
-        while_circ.rz(np.pi, qreg[0])
         while_circ.initialize('0', qreg[0])
         while_circ.measure(qreg[0], creg[0])
     return while_circ
