@@ -16,12 +16,18 @@
 
 from typing import Callable, Dict, List, Optional, Sequence
 
-from qiskit.circuit import ControlFlowOp, Delay, Instruction, QuantumCircuit
+from qiskit.circuit import (
+    ControlFlowOp,
+    Delay,
+    Gate,
+    Instruction,
+    QuantumCircuit,
+)
 from qiskit.circuit.equivalence_library import (
     EquivalenceLibrary,
     SessionEquivalenceLibrary,
 )
-from qiskit.circuit.library import IGate, Initialize
+from qiskit.circuit.library import Initialize
 from qiskit.converters import circuit_to_dag, dag_to_circuit
 from qiskit.dagcircuit import DAGCircuit
 from qiskit.quantum_info import Chi
@@ -74,7 +80,7 @@ def build_quantum_error_passes(
     return passes
 
 
-class _MeasureMarkerGate(IGate):
+class _MeasureMarkerGate(Gate):
     """A virtual gate that is inserted before every measure instruction.
 
     Since a LocalNoisePass cannot act on a measure instruction, we insert
@@ -82,13 +88,8 @@ class _MeasureMarkerGate(IGate):
     instruction's quantum error after the marker gate. This is a trick that we
     may not need in the future, depending on the evolution of Qiskit."""
 
-    # Qiskit replaces a standard gate with its base class when it copies a
-    # circuit. With this value, the marker is not a standard gate and it
-    # keeps its type.
-    _standard_gate = None
-
     def __init__(self, label: Optional[str] = None):
-        super().__init__(label=label)
+        super().__init__('id', 1, [], label=label)
 
     def add_equivalence(self, library: EquivalenceLibrary) -> None:
         """Add an implementation of this marker gate to an equivalence library
