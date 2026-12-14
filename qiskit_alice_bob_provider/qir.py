@@ -79,8 +79,8 @@ _GATES: Dict[str, Callable[..., None]] = {
     'z': qis.z,
 }
 
-# A delay converted to nanoseconds holds the noise of a float product:
-# 1.001 us gives 1000.9999999999999 ns.
+# A delay bound after the transpilation holds the noise of a float product:
+# a parameter bound to 1.001 in us gives 1000.9999999999999 ns.
 FLOAT_NOISE_NS = 1e-6
 
 QIR_MAJOR_VERSION = 2

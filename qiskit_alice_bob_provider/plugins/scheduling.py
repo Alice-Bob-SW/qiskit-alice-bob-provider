@@ -13,7 +13,6 @@ from qiskit.transpiler.exceptions import TranspilerError
 from qiskit.transpiler.preset_passmanagers.plugin import PassManagerStagePlugin
 
 from ..errors import warn_each_time
-from ..qir import FLOAT_NOISE_NS
 
 NANOSECONDS_PER_UNIT = {
     's': Fraction(10**9),
@@ -28,8 +27,7 @@ class DelayInNanosecondsPass(TransformationPass):
     """Converts each delay to a whole number of nanoseconds.
 
     The conversion uses decimal arithmetic. It rounds to the nearest whole
-    number, a half to the even number, and warns at each rounding beyond
-    the noise of a float product. A delay
+    number, a half to the even number, and warns at each rounding. A delay
     with an unbound duration becomes a formula in nanoseconds, with no
     rounding.
     """
@@ -55,7 +53,7 @@ class DelayInNanosecondsPass(TransformationPass):
                 nanoseconds = int(
                     exact.to_integral_value(rounding=ROUND_HALF_EVEN)
                 )
-                if abs(exact - nanoseconds) > FLOAT_NOISE_NS:
+                if exact != nanoseconds:
                     warn_each_time(
                         f'Rounded the delay of {exact.normalize():f} ns to '
                         f'{nanoseconds} ns. A delay is a whole number of '

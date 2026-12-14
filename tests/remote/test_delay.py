@@ -60,7 +60,6 @@ def _transpile_delay(
         (2000, 'ps', 2),
         (0.013, 'us', 13),
         (0.0101, 'ms', 10100),
-        (0.30000000000000004, 'us', 300),
     ],
 )
 def test_transpile_converts_each_delay_to_whole_nanoseconds(
@@ -88,6 +87,7 @@ def test_transpile_converts_each_delay_to_whole_nanoseconds(
         (0.0011, 'us', 1),
         (0.0125, 'us', 12),
         (0.0105, 'us', 10),
+        (0.30000000000000004, 'us', 300),
     ],
 )
 def test_transpile_rounds_a_half_to_even_and_warns(
