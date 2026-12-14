@@ -468,3 +468,23 @@ def test_y_basis_circuit_converts(mocked_targets) -> None:
     assert 'call void @__quantum__qis__prepare_y__body(i1 false' in qir
     assert 'call void @__quantum__qis__prepare_y__body(i1 true' in qir
     assert qir.count('call void @__quantum__qis__my__body(') == 2
+
+
+@pytest.mark.parametrize(
+    'name, is_reset_added', [('EMU:1Q:LESCANNE_2020', True), ('H', False)]
+)
+def test_run_adds_a_reset_only_if_the_target_has_one(
+    successful_job: Mocker, name: str, is_reset_added: bool
+) -> None:
+    c = QuantumCircuit(1, 1)
+    c.measure(0, 0)
+    backend = AliceBobRemoteProvider(api_key='foo').get_backend(name)
+    backend.run(c)
+    upload = next(
+        r
+        for r in successful_job.request_history
+        if r.method == 'POST' and r.path == '/v1/jobs/my-job/input'
+    )
+    assert ('__quantum__qis__reset__body' in upload.body.decode()) == (
+        is_reset_added
+    )

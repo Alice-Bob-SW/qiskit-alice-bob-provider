@@ -15,8 +15,6 @@
 ##############################################################################
 
 from qiskit import QuantumCircuit, transpile
-from qiskit.circuit import Instruction
-from qiskit.circuit.library import Initialize
 from qiskit.transpiler import PassManager
 from qiskit.transpiler.passes import RemoveResetInZeroState
 from qiskit_aer import AerSimulator
@@ -43,9 +41,6 @@ class AliceBobLocalHeliumBackend(AliceBobTargetBackend):
 
     def __repr__(self) -> str:
         return f'<AliceBobLocalHeliumBackend(name={self.name})>'
-
-    def _preparation(self) -> Instruction:
-        return Initialize('0')
 
     def run(self, run_input: QuantumCircuit, **kwargs) -> AerJob:
         """Simulate the circuit and return the job of Qiskit Aer.

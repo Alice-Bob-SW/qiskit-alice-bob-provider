@@ -19,7 +19,6 @@ from typing import Any, Dict, Tuple
 import numpy as np
 from pydantic.alias_generators import to_camel, to_snake
 from qiskit import QuantumCircuit
-from qiskit.circuit import Instruction, Reset
 from qiskit.converters import circuit_to_dag
 from qiskit.providers import BackendV2, Options
 from qiskit.transpiler import PassManager, Target
@@ -80,11 +79,6 @@ class AliceBobTargetBackend(BackendV2):
         update_options_object(self.options, option_updates)
         return self.options
 
-    def _preparation(self) -> Instruction:
-        """Return the preparation that a run gives to a qubit whose first
-        operation is not a preparation."""
-        return Reset()
-
     def _prepare_run(
         self, run_input: QuantumCircuit, option_updates: Dict[str, Any]
     ) -> Tuple[QuantumCircuit, str, Dict]:
@@ -103,9 +97,10 @@ class AliceBobTargetBackend(BackendV2):
                 'Set average_nb_photons with get_backend, not with run: the '
                 'value holds for every qubit and every gate of the backend.'
             )
-        run_input = PassManager(
-            [EnsurePreparationPass(self._preparation)]
-        ).run(run_input)
+        if 'reset' in self.target:
+            # Qiskit removes a reset at the start of a qubit, as the qubit
+            # starts in 0, but the server needs it.
+            run_input = PassManager([EnsurePreparationPass()]).run(run_input)
         qir = circuit_to_qir(run_input)
         # Copy value instead of reference to avoid modifying backend options
         # definitively

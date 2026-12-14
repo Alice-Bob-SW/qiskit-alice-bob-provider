@@ -264,14 +264,17 @@ def test_a_gate_that_is_not_native_is_refused(backend, monkeypatch) -> None:
     ]
 
 
-def test_a_circuit_that_is_not_transpiled_gets_no_reset(
+def test_a_circuit_that_is_not_transpiled_gets_no_preparation(
     backend, monkeypatch
 ) -> None:
     c = QuantumCircuit(1, 1)
     c.h(0)
     c.measure(0, 0)
     assert _refusal(backend, c, monkeypatch) == [
-        'The operation __quantum__qis__h__body is not allowed on this target.'
+        'The operation __quantum__qis__h__body is not allowed on this target.',
+        'The qubit 0 has no state at the start of the program: the first '
+        'operation on it must be a preparation, not __quantum__qis__mz__body '
+        '(call 2).',
     ]
 
 
