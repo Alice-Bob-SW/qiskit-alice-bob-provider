@@ -115,15 +115,13 @@ _MEASUREMENTS = {
 def circuit_to_qir(circuit: QuantumCircuit) -> str:
     """Convert a circuit to QIR.
 
-    An instruction with no QIR intrinsic is replaced by its definition.
-
     Returns:
         The QIR module, as LLVM text.
 
     Raises:
         ValueError: If a parameter is not bound, if an instruction, a
             prepared state or an `if_else` condition has no QIR
-            equivalent, or if a delay is not a whole number of
+            function, or if a delay is not a whole number of
             nanoseconds or is longer than 2^63 - 1 ns.
         RuntimeError: If PyQIR finds the produced module invalid.
     """
@@ -197,11 +195,11 @@ class _Emitter:
             self._call(_MEASUREMENTS[name], [*qubit_values, *results])
         elif name == 'sx':
             self._call('sx', qubit_values)
-        elif name == 'id':
-            # Same as qiskit-qir, see
-            # https://github.com/qir-alliance/pyqir/issues/74
-            qis.x(self._builder, qubit_values[0])
-            qis.x(self._builder, qubit_values[0])
+        elif name == 'rzz':
+            angle = const(
+                pyqir.Type.double(self._context), operation.params[0]
+            )
+            self._call('rzz', [angle, *qubit_values])
         elif name == 'barrier':
             pass
         elif name == 'delay':
@@ -210,12 +208,10 @@ class _Emitter:
             self._initialize(operation, qubit_values)
         elif isinstance(operation, IfElseOp):
             self._if_else(operation, qubits, clbits)
-        elif operation.definition is not None:
-            self._visit_block(operation.definition, qubits, clbits)
         else:
             raise ValueError(
-                f'The instruction "{name}" has no QIR equivalent and no '
-                'definition.'
+                f'The instruction "{name}" has no QIR function. Transpile '
+                'the circuit for the backend before you run it.'
             )
 
     def _visit_block(

@@ -163,6 +163,7 @@ def test_each_intrinsic_is_declared_once() -> None:
         ('rx', [0.5], 1, 'rx__body'),
         ('ry', [0.5], 1, 'ry__body'),
         ('rz', [0.5], 1, 'rz__body'),
+        ('rzz', [0.5], 2, 'rzz__body'),
         ('s', [], 1, 's__body'),
         ('sdg', [], 1, 's__adj'),
         ('swap', [], 2, 'swap__body'),
@@ -181,20 +182,27 @@ def test_standard_gate_emits_intrinsic(
     assert f'@__quantum__qis__{intrinsic}(' in circuit_to_qir(c)
 
 
-def test_id_emits_two_x() -> None:
-    c = QuantumCircuit(1)
-    c.id(0)
-    assert circuit_to_qir(c).count(_call('x', Q0)) == 2
-
-
-def test_gate_with_definition_emits_its_definition() -> None:
+def _custom_gate() -> Gate:
     definition = QuantumCircuit(2)
     definition.h(1)
     gate = Gate('custom', 2, [])
     gate.definition = definition
+    return gate
+
+
+@pytest.mark.parametrize(
+    'name, append',
+    [
+        ('id', lambda c: c.id(0)),
+        ('iswap', lambda c: c.iswap(0, 1)),
+        ('custom', lambda c: c.append(_custom_gate(), [0, 1])),
+    ],
+)
+def test_instruction_with_no_qir_function_raises(name: str, append) -> None:
     c = QuantumCircuit(2)
-    c.append(gate, [0, 1])
-    assert _call('h', Q1) in circuit_to_qir(c)
+    append(c)
+    with pytest.raises(ValueError, match=f'"{name}".*Transpile'):
+        circuit_to_qir(c)
 
 
 def test_if_else_on_bit_emits_both_branches() -> None:
