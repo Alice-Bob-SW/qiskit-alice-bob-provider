@@ -111,6 +111,14 @@ def test_execute_options_validation(mocked_targets) -> None:
         backend.run(c, shots=1e10)
 
 
+def test_run_refuses_average_nb_photons(mocked_targets) -> None:
+    backend = AliceBobRemoteProvider(api_key='foo').get_backend(
+        'EMU:1Q:LESCANNE_2020'
+    )
+    with pytest.raises(ValueError, match='get_backend'):
+        backend.run(QuantumCircuit(1, 1), average_nb_photons=4)
+
+
 def test_too_many_qubits_clients_side(mocked_targets) -> None:
     c = QuantumCircuit(3, 1)
     provider = AliceBobRemoteProvider(api_key='foo')

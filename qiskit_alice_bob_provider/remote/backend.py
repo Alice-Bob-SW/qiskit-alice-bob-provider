@@ -98,6 +98,11 @@ class AliceBobTargetBackend(BackendV2):
                 'Experiments input not supported by the Alice & Bob provider. '
                 'Please provide an instance of QuantumCircuit.'
             )
+        if 'average_nb_photons' in option_updates:
+            raise ValueError(
+                'Set average_nb_photons with get_backend, not with run: the '
+                'value holds for every qubit and every gate of the backend.'
+            )
         run_input = PassManager(
             [EnsurePreparationPass(self._preparation)]
         ).run(run_input)

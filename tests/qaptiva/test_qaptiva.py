@@ -256,9 +256,11 @@ def test_invalid_options_raise(
 def test_run_sends_qir_backend_and_input_params(
     provider: AliceBobQaptivaProvider, server: _FakeServer
 ) -> None:
-    backend = provider.get_backend('EMU:1Q:LESCANNE_2020')
+    backend = provider.get_backend(
+        'EMU:1Q:LESCANNE_2020', average_nb_photons=5.0
+    )
     circuit = transpile(_circuit(), backend)
-    backend.run(circuit, shots=200, average_nb_photons=5.0)
+    backend.run(circuit, shots=200)
 
     job = server.jobs[-1]
     expected_qir = circuit_to_qir(
