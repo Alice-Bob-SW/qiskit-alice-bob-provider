@@ -13,7 +13,6 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 ##############################################################################
-import warnings
 from collections import Counter
 from copy import deepcopy
 from typing import Callable, List, Optional, Tuple
@@ -51,6 +50,7 @@ from qiskit.transpiler.preset_passmanagers.common import (
 from qiskit.transpiler.preset_passmanagers.plugin import PassManagerStagePlugin
 
 from ..custom_instructions import MeasureXDestructive
+from ..errors import warn_each_time
 
 
 def _reset_prep() -> Instruction:
@@ -496,7 +496,7 @@ class ReverseCnotPass(TransformationPass):
                 'reversal.'
             ) from exc
         if reversed_pairs:
-            warnings.warn(
+            warn_each_time(
                 'Reversed the cx on physical qubits '
                 f'{", ".join(reversed_pairs)} to match the wiring.'
             )

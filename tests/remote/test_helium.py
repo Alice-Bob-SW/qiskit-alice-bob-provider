@@ -668,6 +668,44 @@ def test_transpile_warns_about_one_q_gate(
     ]
 
 
+def test_transpile_warns_about_q_gates_at_each_transpilation(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    c = QuantumCircuit(1)
+    c.h(0)
+    backend = _helium_backend(helium_target, requests_mock)
+    with warnings.catch_warnings(record=True) as caught:
+        transpile(c, backend, optimization_level=0)
+        transpile(c, backend, optimization_level=0)
+    assert len(_q_warnings(caught)) == 2
+
+
+def test_a_filter_on_the_provider_module_silences_the_q_gate_warning(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    c = QuantumCircuit(1)
+    c.h(0)
+    backend = _helium_backend(helium_target, requests_mock)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.filterwarnings('ignore', module='qiskit_alice_bob_provider')
+        transpile(c, backend, optimization_level=0)
+    assert _q_warnings(caught) == []
+
+
+def test_transpile_warns_at_each_rounded_delay(
+    helium_target: Dict, requests_mock: Mocker
+) -> None:
+    c = QuantumCircuit(1)
+    c.initialize('0', 0)
+    c.delay(7.5, 0, unit='ns')
+    c.delay(7.5, 0, unit='ns')
+    backend = _helium_backend(helium_target, requests_mock)
+    with warnings.catch_warnings(record=True) as caught:
+        transpile(c, backend, optimization_level=0)
+    rounded = [w for w in caught if 'Rounded the delay' in str(w.message)]
+    assert len(rounded) == 2
+
+
 def test_run_warns_with_the_count_of_q_gates(
     helium_target: Dict, successful_job: Mocker
 ) -> None:

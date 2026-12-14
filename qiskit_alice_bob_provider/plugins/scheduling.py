@@ -1,4 +1,3 @@
-import warnings
 from decimal import ROUND_HALF_EVEN, Decimal
 
 from qiskit.circuit import Delay, ParameterExpression
@@ -12,6 +11,7 @@ from qiskit.transpiler import (
 from qiskit.transpiler.exceptions import TranspilerError
 from qiskit.transpiler.preset_passmanagers.plugin import PassManagerStagePlugin
 
+from ..errors import warn_each_time
 from ..qir import FLOAT_NOISE_NS, NANOSECONDS_PER_UNIT
 
 
@@ -47,7 +47,7 @@ class DelayInNanosecondsPass(TransformationPass):
                     exact.to_integral_value(rounding=ROUND_HALF_EVEN)
                 )
                 if abs(exact - nanoseconds) > FLOAT_NOISE_NS:
-                    warnings.warn(
+                    warn_each_time(
                         f'Rounded the delay of {exact.normalize():f} ns to '
                         f'{nanoseconds} ns. A delay is a whole number of '
                         'nanoseconds.'
@@ -64,7 +64,7 @@ def warn_q_gates(count: int, subject: str) -> None:
     if count == 0:
         return
     gates = 'Q gate' if count == 1 else 'Q gates'
-    warnings.warn(
+    warn_each_time(
         f'{subject} holds {count} {gates} (sx). A Q gate breaks the noise '
         'bias of a cat qubit.'
     )

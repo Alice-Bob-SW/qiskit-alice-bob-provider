@@ -15,7 +15,31 @@
 ##############################################################################
 
 
+import sys
+import warnings
 from typing import List
+
+
+def warn_each_time(message: str) -> None:
+    """Warn with `message` at each call.
+
+    With the default filters, Python shows a warning once for each place
+    in the code. An empty registry makes it show this one each time. The
+    warning has the module and the line of the caller, so the filters of
+    the user still apply.
+
+    Args:
+        message: The text of the warning.
+    """
+    caller = sys._getframe(1)
+    warnings.warn_explicit(
+        message,
+        UserWarning,
+        caller.f_code.co_filename,
+        caller.f_lineno,
+        module=caller.f_globals['__name__'],
+        registry={},
+    )
 
 
 class AliceBobException(Exception):
