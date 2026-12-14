@@ -14,8 +14,10 @@
 #    limitations under the License.
 ##############################################################################
 
+import pickle
 import re
 import warnings
+from copy import deepcopy
 from math import pi
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -137,17 +139,28 @@ def test_h_reaches_qir_as_sx(
 
 
 @pytest.mark.parametrize('basis', ['prepare_x', 'prepare_y'])
-def test_announced_preparation_basis_is_in_target(
+def test_announced_preparation_basis_is_native_but_not_an_instruction(
     all_instructions_target: Dict, basis: str
 ) -> None:
-    assert basis in ab_target_to_qiskit_target(all_instructions_target)
+    target = ab_target_to_qiskit_target(all_instructions_target)
+    assert basis in target.native_preparations
+    assert basis not in target
 
 
 @pytest.mark.parametrize('basis', ['prepare_x', 'prepare_y'])
-def test_unannounced_preparation_basis_is_not_in_target(
+def test_unannounced_preparation_basis_is_not_native(
     helium_target: Dict, basis: str
 ) -> None:
-    assert basis not in ab_target_to_qiskit_target(helium_target)
+    target = ab_target_to_qiskit_target(helium_target)
+    assert basis not in target.native_preparations
+
+
+def test_native_preparations_survive_a_copy_of_the_target(
+    all_instructions_target: Dict,
+) -> None:
+    target = ab_target_to_qiskit_target(all_instructions_target)
+    copied = pickle.loads(pickle.dumps(deepcopy(target)))
+    assert copied.native_preparations == {'prepare_x', 'prepare_y'}
 
 
 @pytest.mark.parametrize('level', [0, 1, 2, 3])

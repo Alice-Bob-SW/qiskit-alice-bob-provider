@@ -15,7 +15,7 @@
 ##############################################################################
 from collections import Counter
 from copy import deepcopy
-from typing import Callable, List, Optional, Tuple
+from typing import Any, Callable, FrozenSet, List, Optional, Tuple
 
 import numpy as np
 from qiskit.circuit import Instruction, Measure, Qubit, Reset
@@ -285,6 +285,24 @@ class BreakDownInitializePass(TransformationPass):
         return dag
 
 
+class PreparationTarget(Target):
+    """A target that also names its native X and Y preparations,
+    `prepare_x` and `prepare_y`.
+
+    A target has one `initialize` instruction for all the states, so its
+    instructions cannot show which states the processor prepares.
+    """
+
+    native_preparations: FrozenSet[str] = frozenset()
+
+    def __getstate__(self) -> Tuple[Any, FrozenSet[str]]:
+        return super().__getstate__(), self.native_preparations
+
+    def __setstate__(self, state: Tuple[Any, FrozenSet[str]]) -> None:
+        base, self.native_preparations = state
+        super().__setstate__(base)
+
+
 def _xy_lowering(
     node: DAGOpNode,
 ) -> Optional[Tuple[Tuple[str, ...], List[Instruction], float]]:
@@ -347,10 +365,12 @@ class LowerXYBasisPass(TransformationPass):
     def run(self, dag: DAGCircuit) -> DAGCircuit:
         if 'sx' not in self._target:
             return dag
+        preparations = getattr(self._target, 'native_preparations', ())
         for node in dag.op_nodes():
             lowering = _xy_lowering(node)
             if lowering is None or any(
-                name in self._target for name in lowering[0]
+                name in self._target or name in preparations
+                for name in lowering[0]
             ):
                 continue
             _, form, phase = lowering

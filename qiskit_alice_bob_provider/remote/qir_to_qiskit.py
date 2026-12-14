@@ -45,6 +45,7 @@ from qiskit.circuit.library import (
 from qiskit.transpiler import Target
 
 from ..custom_instructions import MeasureX, MeasureXDestructive, MeasureY
+from ..plugins.state_preparation import PreparationTarget
 
 
 def ab_target_to_qiskit_target(ab_target: Dict) -> Target:
@@ -65,7 +66,12 @@ def ab_target_to_qiskit_target(ab_target: Dict) -> Target:
         )
         for name, instr in qiskit_instrs:
             instructions[name] = instr
-    target = Target(num_qubits=ab_target['numQubits'])
+    target = PreparationTarget(num_qubits=ab_target['numQubits'])
+    names = {
+        _parse_function_name(_parse_signature(ab_instr['signature']).name)
+        for ab_instr in ab_target['instructions']
+    }
+    target.native_preparations = frozenset({'prepare_x', 'prepare_y'} & names)
     connectivity = ab_target.get('connectivity')
     for name, instr in instructions.items():
         properties = None
@@ -118,12 +124,10 @@ def _qir_signature_to_qiskit_instructions(
         return [
             ('initialize', Initialize([1 / np.sqrt(2), 1 / np.sqrt(2)])),
             ('initialize', Initialize([1 / np.sqrt(2), -1 / np.sqrt(2)])),
-            ('prepare_x', Instruction('prepare_x', 1, 0, [])),
         ]
     elif instr_short_name == 'prepare_y':
         return [
             ('initialize', Initialize([1 / np.sqrt(2), 1j / np.sqrt(2)])),
-            ('prepare_y', Instruction('prepare_y', 1, 0, [])),
         ]
     elif instr_short_name == 'rx':
         phi = Parameter('ϕ')
