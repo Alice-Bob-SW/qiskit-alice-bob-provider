@@ -38,6 +38,7 @@ from qiskit_alice_bob_provider.remote.provider import AliceBobRemoteProvider
 from qiskit_alice_bob_provider.remote.qir_to_qiskit import (
     ab_target_to_qiskit_target,
 )
+from qiskit_alice_bob_provider.validation import helium_description, load_qir
 
 
 def _helium_backend(helium_target: Dict, requests_mock: Mocker):
@@ -1030,6 +1031,27 @@ def test_reset_becomes_a_preparation_of_zero(
         i.operation.params for i in transpiled.data if i.name == 'initialize'
     ]
     assert preparations[-1] == ['0']
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+@pytest.mark.parametrize('state', ['1', '+', [0.6, 0.8]])
+def test_state_preparation_follows_a_preparation_of_zero(
+    helium_target: Dict, requests_mock: Mocker, level: int, state: Any
+) -> None:
+    c = QuantumCircuit(1, 1)
+    c.prepare_state(state, 0)
+    c.measure(0, 0)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        transpiled = transpile(
+            c,
+            _helium_backend(helium_target, requests_mock),
+            optimization_level=level,
+        )
+    first = _on_qubit(transpiled, 0)[0]
+    assert (first.name, first.operation.params) == ('initialize', ['0'])
+    program = load_qir(circuit_to_qir(transpiled))
+    assert helium_description().validate_program(program) == []
 
 
 def test_native_circuit_is_kept_at_level_0(
