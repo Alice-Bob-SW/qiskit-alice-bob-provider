@@ -20,8 +20,14 @@ from textwrap import dedent
 
 import numpy as np
 import pytest
-from qiskit import QiskitError, QuantumCircuit, transpile
-from qiskit.circuit import Parameter
+from qiskit import (
+    ClassicalRegister,
+    QiskitError,
+    QuantumCircuit,
+    QuantumRegister,
+    transpile,
+)
+from qiskit.circuit import Clbit, Parameter
 from qiskit.providers import Options
 from qiskit.result import Result
 from qiskit.transpiler.exceptions import TranspilerError
@@ -141,6 +147,67 @@ def test_counts_ordering(successful_job: Mocker) -> None:
     assert counts == expected
     counts = job.result(wait=0).get_counts()  # testing memoization
     assert counts == expected
+
+
+def test_counts_have_a_space_between_two_registers(
+    successful_job: Mocker,
+) -> None:
+    first, second = ClassicalRegister(1, 'a'), ClassicalRegister(1, 'b')
+    c = QuantumCircuit(QuantumRegister(1), first, second)
+    c.initialize('+', 0)
+    c.measure_x(0, first[0])
+    c.measure(0, second[0])
+    provider = AliceBobRemoteProvider(api_key='foo')
+    backend = provider.get_backend('EMU:1Q:LESCANNE_2020')
+    counts = backend.run(c).result(wait=0).get_counts()
+    assert counts == {'1 1': 12, '1 0': 474, '0 1': 6, '0 0': 508}
+
+
+def test_registers_of_different_sizes_split_with_result_0_last(
+    successful_job: Mocker,
+) -> None:
+    # The server writes result 0 as the last character of a bitstring.
+    successful_job.register_uri(
+        'GET', '/v1/jobs/my-job/output', text='110,7\n001,3\n'
+    )
+    first, second = ClassicalRegister(1, 'a'), ClassicalRegister(2, 'b')
+    c = QuantumCircuit(QuantumRegister(3), first, second)
+    c.measure([0, 1, 2], [0, 1, 2])
+    provider = AliceBobRemoteProvider(api_key='foo')
+    backend = provider.get_backend('ALL_INSTRUCTIONS')
+    counts = backend.run(c).result(wait=0).get_counts()
+    assert counts == {'11 0': 7, '00 1': 3}
+
+
+def _loose_bit_circuit() -> QuantumCircuit:
+    c = QuantumCircuit(QuantumRegister(3), ClassicalRegister(2, 'a'))
+    c.add_bits([Clbit()])
+    return c
+
+
+def _shared_bit_circuit() -> QuantumCircuit:
+    first = ClassicalRegister(2, 'a')
+    c = QuantumCircuit(QuantumRegister(3), first)
+    c.add_register(ClassicalRegister(bits=[first[1]], name='b'))
+    return c
+
+
+@pytest.mark.parametrize(
+    'build, output, expected',
+    [
+        (_loose_bit_circuit, '110,7\n', {'110': 7}),
+        (_shared_bit_circuit, '10,7\n', {'10': 7}),
+    ],
+)
+def test_counts_keep_every_bit_when_registers_do_not_split_the_clbits(
+    successful_job: Mocker, build, output: str, expected: dict
+) -> None:
+    successful_job.register_uri('GET', '/v1/jobs/my-job/output', text=output)
+    c = build()
+    c.measure(range(c.num_clbits), range(c.num_clbits))
+    provider = AliceBobRemoteProvider(api_key='foo')
+    backend = provider.get_backend('ALL_INSTRUCTIONS')
+    assert backend.run(c).result(wait=0).get_counts() == expected
 
 
 def test_failed_transpilation(failed_transpilation_job: Mocker) -> None:

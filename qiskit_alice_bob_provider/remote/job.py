@@ -304,11 +304,7 @@ def build_job_result(
                 shots=input_params['nbShots'],
                 success=success,
                 status=str(errors),
-                header={
-                    'name': circuit.name,
-                    'input_params': input_params,
-                    'memory_slots': circuit.num_clbits,
-                },
+                header=_header(circuit, input_params),
                 data=ExperimentResultData(
                     counts=counts,
                     memory=memory,
@@ -336,3 +332,23 @@ def _format_nanoseconds(time_ns: int) -> str:
     else:  # min & seconds format
         minutes, seconds = divmod(time_ns / 1e9, 60)
         return f'{minutes}min {seconds:.0f}s'
+
+
+def _header(circuit: QuantumCircuit, input_params: Dict) -> Dict:
+    """Return the header of the result of `circuit`.
+
+    The register sizes put a space between two registers in the counts. They
+    are left out when the registers do not hold each classical bit once, in
+    order, because Qiskit would then drop or split bits.
+    """
+    header = {
+        'name': circuit.name,
+        'input_params': input_params,
+        'memory_slots': circuit.num_clbits,
+    }
+    register_bits = [bit for register in circuit.cregs for bit in register]
+    if register_bits == list(circuit.clbits):
+        header['creg_sizes'] = [
+            [register.name, register.size] for register in circuit.cregs
+        ]
+    return header
