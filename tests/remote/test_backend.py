@@ -283,7 +283,7 @@ def test_dt_delay_refused_at_transpilation(successful_job: Mocker) -> None:
         transpile(c, backend)
 
 
-def test_untranspiled_whole_delay_runs_in_nanoseconds(
+def test_untranspiled_delay_in_us_refused_before_job_creation(
     successful_job: Mocker,
 ) -> None:
     c = QuantumCircuit(1, 1)
@@ -291,13 +291,9 @@ def test_untranspiled_whole_delay_runs_in_nanoseconds(
     c.measure(0, 0)
     provider = AliceBobRemoteProvider(api_key='foo')
     backend = provider.get_backend('EMU:1Q:LESCANNE_2020')
-    backend.run(c)
-    upload = next(
-        r
-        for r in successful_job.request_history
-        if r.method == 'POST' and r.path == '/v1/jobs/my-job/input'
-    )
-    assert '__quantum__qis__delay__body(i64 1500,' in upload.body.decode()
+    with pytest.raises(ValueError, match='has the unit "us", not ns'):
+        backend.run(c)
+    assert not _job_created(successful_job)
 
 
 def test_untranspiled_fraction_of_a_nanosecond_refused_before_job_creation(

@@ -37,7 +37,6 @@
 # IN THE SOFTWARE.
 ##############################################################################
 
-from fractions import Fraction
 from typing import Callable, Dict, List, Sequence, Tuple
 
 import pyqir
@@ -78,14 +77,6 @@ _GATES: Dict[str, Callable[..., None]] = {
     'x': qis.x,
     'y': qis.y,
     'z': qis.z,
-}
-
-NANOSECONDS_PER_UNIT = {
-    's': Fraction(10**9),
-    'ms': Fraction(10**6),
-    'us': Fraction(10**3),
-    'ns': Fraction(1),
-    'ps': Fraction(1, 1000),
 }
 
 # A delay converted to nanoseconds holds the noise of a float product:
@@ -241,14 +232,14 @@ class _Emitter:
                 f'The delay of {duration} {unit} on qubits {indices} {problem}'
             )
 
-        if unit not in NANOSECONDS_PER_UNIT:
+        if unit != 'ns':
             raise error(
-                f'has the unit "{unit}", which has no duration in '
-                'nanoseconds. Give each delay in s, ms, us, ns or ps.'
+                f'has the unit "{unit}", not ns. Transpile the circuit for '
+                'the backend without `scheduling_method`: the backend '
+                'converts each delay to nanoseconds.'
             )
-        exact = duration * NANOSECONDS_PER_UNIT[unit]
-        nanoseconds = round(exact)
-        if abs(exact - nanoseconds) > FLOAT_NOISE_NS:
+        nanoseconds = round(duration)
+        if abs(duration - nanoseconds) > FLOAT_NOISE_NS:
             raise error(
                 'is not a whole number of nanoseconds. Give each delay as a '
                 'whole number of nanoseconds, or transpile the circuit for '

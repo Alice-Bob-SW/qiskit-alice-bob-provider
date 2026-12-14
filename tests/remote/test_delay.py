@@ -109,15 +109,10 @@ def test_transpile_rounds_a_half_to_even_and_warns(
 
 @pytest.mark.parametrize('level', _LEVELS)
 @pytest.mark.parametrize(
-    'duration, unit, nanoseconds',
-    [(1.5, 'us', 1500), (0.012, 'us', 12), (3, 'ms', 3_000_000)],
+    'duration, unit', [(1.5, 'us'), (0.012, 'us'), (3, 'ms'), (8, 'ns')]
 )
-def test_default_scheduling_method_runs_a_whole_delay(
-    provider: AliceBobRemoteProvider,
-    level: int,
-    duration: float,
-    unit: str,
-    nanoseconds: int,
+def test_default_scheduling_method_delay_is_refused(
+    provider: AliceBobRemoteProvider, level: int, duration: float, unit: str
 ) -> None:
     c = QuantumCircuit(1, 1)
     c.delay(duration, 0, unit=unit)
@@ -126,20 +121,7 @@ def test_default_scheduling_method_runs_a_whole_delay(
     transpiled = transpile(
         c, backend, optimization_level=level, scheduling_method='default'
     )
-    assert f'@__quantum__qis__delay__body(i64 {nanoseconds},' in (
-        circuit_to_qir(transpiled)
-    )
-
-
-def test_default_scheduling_method_refuses_a_fractional_delay(
-    provider: AliceBobRemoteProvider,
-) -> None:
-    c = QuantumCircuit(1, 1)
-    c.delay(0.0125, 0, unit='us')
-    c.measure(0, 0)
-    backend = provider.get_backend('EMU:18Q:HELIUM')
-    transpiled = transpile(c, backend, scheduling_method='default')
-    with pytest.raises(ValueError, match='as a whole number of nanoseconds'):
+    with pytest.raises(ValueError, match='without `scheduling_method`'):
         circuit_to_qir(transpiled)
 
 

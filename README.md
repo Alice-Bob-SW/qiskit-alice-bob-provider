@@ -137,8 +137,9 @@ and `run` warn with the count of Q gates of the circuit.
 The remote backends run each delay as a whole number of nanoseconds. The
 transpilation for the backend converts each delay to nanoseconds, rounds it to
 the nearest whole number, a half to the even number, and warns at each
-rounding. `run` accepts a delay in s, ms, us, ns or ps that is a whole number
-of nanoseconds, and refuses the others. The longest delay is 2^63 - 1 ns.
+rounding. `run` accepts only a delay in ns that is a whole number of
+nanoseconds, so transpile the circuit for the backend, without
+`scheduling_method`. The longest delay is 2^63 - 1 ns.
 
 ## Execution through Qaptiva: use a myQLM server
 

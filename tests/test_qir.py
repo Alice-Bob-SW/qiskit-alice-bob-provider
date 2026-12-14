@@ -63,38 +63,29 @@ def test_initialize_emits_prepare(state: str, basis: str, value: str) -> None:
 
 
 @pytest.mark.parametrize(
-    'duration, unit, nanoseconds',
+    'duration, nanoseconds',
     [
-        (0, 'ns', 0),
-        (8, 'ns', 8),
-        (8.0, 'ns', 8),
-        (1000.9999999999999, 'ns', 1001),
-        (1.5, 'us', 1500),
-        (2, 's', 2_000_000_000),
-        (1.2000000000000002e-08, 's', 12),
-        (2000, 'ps', 2),
-        (2**63 - 1, 'ns', 2**63 - 1),
+        (0, 0),
+        (8, 8),
+        (8.0, 8),
+        (1000.9999999999999, 1001),
+        (2**63 - 1, 2**63 - 1),
     ],
 )
 def test_delay_emits_whole_nanoseconds(
-    duration: float, unit: str, nanoseconds: int
+    duration: float, nanoseconds: int
 ) -> None:
     c = QuantumCircuit(1)
-    c.delay(duration, 0, unit=unit)
+    c.delay(duration, 0, unit='ns')
     qir = circuit_to_qir(c)
     assert _call('delay', f'i64 {nanoseconds}', Q0) in qir
     assert 'declare void @__quantum__qis__delay__body(i64, ptr)' in qir
 
 
-@pytest.mark.parametrize(
-    'duration, unit',
-    [(7.5, 'ns'), (1.1, 'ns'), (1500, 'ps'), (0.0125, 'us')],
-)
-def test_delay_not_in_whole_nanoseconds_raises(
-    duration: float, unit: str
-) -> None:
+@pytest.mark.parametrize('duration', [7.5, 1.1])
+def test_delay_not_in_whole_nanoseconds_raises(duration: float) -> None:
     c = QuantumCircuit(1)
-    c.delay(duration, 0, unit=unit)
+    c.delay(duration, 0, unit='ns')
     with pytest.raises(ValueError, match='as a whole number of nanoseconds'):
         circuit_to_qir(c)
 
@@ -107,17 +98,20 @@ def test_delay_longer_than_an_i64_raises(duration: float) -> None:
         circuit_to_qir(c)
 
 
-def test_delay_in_dt_names_the_unit() -> None:
+@pytest.mark.parametrize('unit', ['s', 'ms', 'us', 'ps', 'dt'])
+def test_delay_in_another_unit_than_ns_raises(unit: str) -> None:
     c = QuantumCircuit(1)
-    c.delay(2, 0, unit='dt')
-    with pytest.raises(ValueError, match='has the unit "dt", which has no'):
+    c.delay(2000, 0, unit=unit)
+    with pytest.raises(
+        ValueError, match=f'has the unit "{unit}".*without `scheduling_method`'
+    ):
         circuit_to_qir(c)
 
 
 def test_stretch_delay_raises_value_error() -> None:
     c = QuantumCircuit(1)
     c.delay(c.add_stretch('a'), 0)
-    with pytest.raises(ValueError, match='no duration in nanoseconds'):
+    with pytest.raises(ValueError, match='Transpile'):
         circuit_to_qir(c)
 
 

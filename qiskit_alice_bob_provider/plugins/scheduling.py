@@ -1,4 +1,5 @@
 from decimal import ROUND_HALF_EVEN, Decimal
+from fractions import Fraction
 
 from qiskit.circuit import Delay, ParameterExpression
 from qiskit.dagcircuit import DAGCircuit
@@ -12,7 +13,15 @@ from qiskit.transpiler.exceptions import TranspilerError
 from qiskit.transpiler.preset_passmanagers.plugin import PassManagerStagePlugin
 
 from ..errors import warn_each_time
-from ..qir import FLOAT_NOISE_NS, NANOSECONDS_PER_UNIT
+from ..qir import FLOAT_NOISE_NS
+
+NANOSECONDS_PER_UNIT = {
+    's': Fraction(10**9),
+    'ms': Fraction(10**6),
+    'us': Fraction(10**3),
+    'ns': Fraction(1),
+    'ps': Fraction(1, 1000),
+}
 
 
 class DelayInNanosecondsPass(TransformationPass):
