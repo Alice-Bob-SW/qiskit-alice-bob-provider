@@ -14,7 +14,7 @@
 #    limitations under the License.
 ##############################################################################
 
-from typing import List, Optional, Set, Union
+from typing import Any, Dict, List, Optional, Set, Union
 
 from qiskit import QuantumCircuit
 from qiskit.circuit import CONTROL_FLOW_OP_NAMES, ControlFlowOp
@@ -22,12 +22,14 @@ from qiskit.providers import BackendV2, Options
 from qiskit.transpiler import PassManager, Target
 from qiskit_aer import AerSimulator
 from qiskit_aer.backends.aerbackend import AerBackend
+from qiskit_aer.backends.backend_utils import SYSTEM_MEMORY_GB
 
 from ..processor.description import ProcessorDescription
 from ..processor.utils import get_init_params
 from .job import ProcessorSimulationJob
 from .quantum_errors import build_quantum_error_passes
 from .readout_errors import build_readout_error_passes
+from .simulation_method import simulation_method
 from .target import processor_to_target
 
 
@@ -236,7 +238,9 @@ class ProcessorSimulator(BackendV2):
             for c in noisy_circuits
         ]
 
-        job = self._execution_backend.run(decomposed, **options)
+        job = self._execution_backend.run(
+            decomposed, **self._with_the_method(decomposed, options)
+        )
 
         return ProcessorSimulationJob(
             backend=self,
@@ -244,6 +248,39 @@ class ProcessorSimulator(BackendV2):
             circuits=circuits,
             noisy_circuits=noisy_circuits,
         )
+
+    def _with_the_method(
+        self, circuits: List[QuantumCircuit], options: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Return the options of a run, with the simulation method of the
+        circuits.
+
+        The options do not change if the user set a method or a noise model,
+        if Aer keeps the instructions that change no measurement, or if the
+        circuits take different methods. Aer then chooses the method."""
+
+        def option(name: str) -> Any:
+            value = options.get(name)
+            if value is None:
+                value = self._execution_backend.options.get(name)
+            return value
+
+        if (
+            option('method') != 'automatic'
+            or option('noise_model')
+            or not option('enable_truncation')
+        ):
+            return options
+        max_memory_mb = option('max_memory_mb') or 0
+        if max_memory_mb <= 0:
+            max_memory_mb = int(SYSTEM_MEMORY_GB * 1024)
+        methods = {
+            simulation_method(circuit, option('shots'), max_memory_mb)
+            for circuit in circuits
+        }
+        if len(methods) != 1:
+            return options
+        return {**options, 'method': methods.pop()}
 
     def get_scheduling_stage_plugin(self) -> str:
         """This hook tells Qiskit to schedule the circuit with the specified
