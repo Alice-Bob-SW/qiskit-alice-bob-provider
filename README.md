@@ -103,17 +103,11 @@ refuses each later operation on that qubit, except an `initialize`, a `reset`
 or a `delay`.
 
 The routing of Qiskit can add a SWAP on a qubit after its measurement, for a
-gate between two qubits that are not neighbours. The transpilation refuses this
-SWAP also. To prevent it, put a barrier on all the qubits before the final
-measurements:
-
-```python
-circ.cx(0, 2)
-circ.barrier()
-circ.measure_x(0, 0)
-circ.measure_x(1, 1)
-circ.measure_x(2, 2)
-```
+gate between two qubits that are not neighbours. The transpilation then moves
+the `measure_x_destructive` after the SWAP, to the qubit that holds the state
+to measure. The results do not change. A SWAP that you write after a
+`measure_x_destructive` has the same effect: the other qubit of the SWAP then
+has no state.
 
 The transpilation puts qubit i of the circuit on qubit i of the backend if
 the circuit then needs no SWAP. If the circuit needs a SWAP, Qiskit can choose

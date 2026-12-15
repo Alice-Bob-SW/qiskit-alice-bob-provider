@@ -457,9 +457,11 @@ def _routed_circuit(states: str, barrier: bool) -> QuantumCircuit:
     return c
 
 
-def test_routing_swap_after_a_destructive_measurement_is_refused(
+def test_routing_swap_after_a_measurement_and_a_delay_is_refused(
     helium_target: Dict, requests_mock: Mocker
 ) -> None:
+    c = _routed_circuit('-+-', barrier=False)
+    c.delay(8, 1, unit='ns')
     backend = _destructive_x_backend(helium_target, requests_mock)
     with pytest.raises(
         TranspilerError,
@@ -469,12 +471,45 @@ def test_routing_swap_after_a_destructive_measurement_is_refused(
             'qubits before the measurements'
         ),
     ):
-        transpile(
-            _routed_circuit('-+-', barrier=False),
-            backend,
-            optimization_level=0,
-            layout_method='trivial',
+        transpile(c, backend, optimization_level=0, layout_method='trivial')
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+@pytest.mark.parametrize('states', ['-+-', '+--', '--+'])
+def test_routing_keeps_the_final_x_measurements_with_no_barrier(
+    helium_target: Dict, requests_mock: Mocker, states: str, level: int
+) -> None:
+    c = _routed_circuit(states, barrier=False)
+    transpiled = transpile(
+        c,
+        _destructive_x_backend(helium_target, requests_mock),
+        optimization_level=level,
+        layout_method='trivial',
+    )
+    assert transpiled.count_ops()['measure_x_destructive'] == 3
+    expected = _aer_counts(c)
+    assert len(expected) == 1
+    assert _aer_counts(transpiled) == expected
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+def test_star_circuit_with_final_x_measurements_passes_the_validation(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(4, 4)
+    c.h(0)
+    for target in range(1, 4):
+        c.cx(0, target)
+    for qubit in range(4):
+        c.measure_x(qubit, qubit)
+    backend = _destructive_x_backend(helium_target, requests_mock)
+    for seed in range(10):
+        transpiled = transpile(
+            c, backend, optimization_level=level, seed_transpiler=seed
         )
+        assert transpiled.count_ops()['measure_x_destructive'] == 4
+        program = load_qir(circuit_to_qir(transpiled))
+        assert helium_description().validate_program(program) == []
 
 
 @pytest.mark.parametrize('level', [0, 1, 2, 3])
@@ -495,18 +530,38 @@ def test_barrier_keeps_the_routing_before_the_final_x_measurements(
     assert _aer_counts(transpiled) == expected
 
 
-def test_swap_after_a_destructive_measurement_is_refused(
-    helium_target: Dict, requests_mock: Mocker
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+def test_swap_moves_the_qubit_with_no_state(
+    helium_target: Dict, requests_mock: Mocker, level: int
+) -> None:
+    c = QuantumCircuit(2, 2)
+    c.x(1)
+    c.measure_x_destructive(0, 0)
+    c.swap(0, 1)
+    c.measure(0, 1)
+    transpiled = transpile(
+        c,
+        _destructive_x_backend(helium_target, requests_mock),
+        optimization_level=level,
+    )
+    assert {key[0] for key in _aer_counts(transpiled)} == {'1'}
+
+
+@pytest.mark.parametrize('level', [0, 1, 2, 3])
+def test_gate_after_a_swap_with_a_measured_qubit_is_refused(
+    helium_target: Dict, requests_mock: Mocker, level: int
 ) -> None:
     c = QuantumCircuit(2, 2)
     c.measure_x_destructive(0, 0)
     c.swap(0, 1)
-    c.measure(0, 1)
+    c.x(1)
+    c.measure(1, 1)
     backend = _destructive_x_backend(helium_target, requests_mock)
     with pytest.raises(
-        TranspilerError, match='The swap on physical qubit 0 follows'
+        TranspilerError,
+        match=r'The x on physical qubit \d+ follows the destructive',
     ):
-        transpile(c, backend, optimization_level=0)
+        transpile(c, backend, optimization_level=level)
 
 
 def test_refusal_names_the_measured_qubit_of_a_two_qubit_gate(

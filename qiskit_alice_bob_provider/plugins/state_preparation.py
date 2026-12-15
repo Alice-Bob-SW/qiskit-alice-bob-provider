@@ -407,6 +407,50 @@ class DestructiveMeasureXPass(TransformationPass):
         return dag
 
 
+class DeferDestructiveMeasurementPass(TransformationPass):
+    """Moves each destructive measurement after the SWAP gates that follow
+    it. A SWAP exchanges the states of its two qubits, so the measurement
+    moves to the other qubit of the SWAP."""
+
+    def run(self, dag: DAGCircuit) -> DAGCircuit:
+        names = dag.count_ops()
+        if 'swap' not in names or not any(
+            name.endswith('_destructive') for name in names
+        ):
+            return dag
+        new_dag = dag.copy_empty_like()
+        pending: dict[Qubit, DAGOpNode] = {}
+
+        def measure(qubit: Qubit) -> None:
+            measurement = pending.pop(qubit)
+            new_dag.apply_operation_back(
+                measurement.op, (qubit,), measurement.cargs
+            )
+
+        for node in dag.topological_op_nodes():
+            if node.name == 'swap':
+                first, second = node.qargs
+                moved = {
+                    other: pending.pop(qubit)
+                    for qubit, other in ((first, second), (second, first))
+                    if qubit in pending
+                }
+                pending.update(moved)
+            else:
+                for qubit, measurement in list(pending.items()):
+                    if qubit in node.qargs or set(measurement.cargs) & set(
+                        node.cargs
+                    ):
+                        measure(qubit)
+            if node.name.endswith('_destructive') and len(node.qargs) == 1:
+                pending[node.qargs[0]] = node
+            else:
+                new_dag.apply_operation_back(node.op, node.qargs, node.cargs)
+        for qubit in list(pending):
+            measure(qubit)
+        return new_dag
+
+
 class RefuseAfterDestructiveMeasurementPass(AnalysisPass):
     """Raises TranspilerError if an operation follows a destructive
     measurement on a qubit.
@@ -532,6 +576,7 @@ class StatePreparationPlugin(PassManagerStagePlugin):
     - Ensure all qubits are initialized with a known state among 0, 1, +, -.
     - Format and break down the initialize gates.
     - Use the destructive X measurement of a target that has no other one.
+    - Move each destructive measurement after the SWAP gates that follow it.
     - Rewrite X and Y preparations, measurements and rotations into Z ones
       and Q gates on a target with Q that does not announce them.
     - Ensure we unroll custom gate definitions before applying synthesis.
@@ -562,6 +607,7 @@ class StatePreparationPlugin(PassManagerStagePlugin):
         custom_pm.append(IntToLabelInitializePass())
         custom_pm.append(BreakDownInitializePass())
         custom_pm.append(DestructiveMeasureXPass(pass_manager_config.target))
+        custom_pm.append(DeferDestructiveMeasurementPass())
         custom_pm.append(RefuseAfterDestructiveMeasurementPass())
         custom_pm.append(LowerXYBasisPass(pass_manager_config.target))
 
