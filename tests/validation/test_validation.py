@@ -207,7 +207,8 @@ def test_reports_every_problem_at_once() -> None:
 """
     attributes = '"required_num_qubits"="20" "required_num_results"="0"'
     assert _errors(_qir(body, attributes)) == [
-        'Input program requires 20 qubits, the maximum is 18.',
+        'Input program requires 20 qubits, the maximum is 18. The valid '
+        'qubit indices are 0 to 17.',
         'The operation __quantum__qis__h__body is not allowed on this target.',
         'Input program must contain a measurement.',
     ]

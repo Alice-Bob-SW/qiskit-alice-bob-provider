@@ -322,9 +322,10 @@ def test_a_circuit_with_too_many_qubits_is_refused(
     c = QuantumCircuit(19, 1)
     c.initialize('0', 18)
     c.measure(18, 0)
-    assert 'Input program requires 19 qubits, the maximum is 18.' in _refusal(
-        backend, c, monkeypatch
-    )
+    assert (
+        'Input program requires 19 qubits, the maximum is 18. The valid '
+        'qubit indices are 0 to 17.'
+    ) in _refusal(backend, c, monkeypatch)
 
 
 def test_an_accepted_circuit_gives_no_validation_warning(backend) -> None:

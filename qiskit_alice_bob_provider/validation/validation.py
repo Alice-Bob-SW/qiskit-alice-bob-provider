@@ -216,7 +216,8 @@ def _count_errors(
     elif num_qubits > max_qubits:
         errors.append(
             f'Input program requires {num_qubits} qubits, '
-            f'the maximum is {max_qubits}.'
+            f'the maximum is {max_qubits}. The valid qubit indices are 0 to '
+            f'{max_qubits - 1}.'
         )
     if num_results is None:
         errors.append('The entry point must declare required_num_results.')
