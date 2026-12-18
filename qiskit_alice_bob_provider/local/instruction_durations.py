@@ -170,7 +170,7 @@ class ProcessorInstructionDurations(InstructionDurations):
     ):
         """ProcessorInstructionDurations does not support updating its content
         like InstructionDurations. It is not a dict."""
-        return NotImplementedError()
+        raise NotImplementedError()
 
 
 def _instruction_not_found(
