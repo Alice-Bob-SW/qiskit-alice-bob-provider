@@ -176,3 +176,9 @@ def test_instructions_with_params_not_delay(
         == 0.6
     )
     assert instr_dur.get(inst=RXGate(0.2), qubits=2, unit='s') == 0.4
+
+
+def test_update_raises_not_implemented() -> None:
+    instr_dur = ProcessorInstructionDurations(_TestProcessor(clock_cycle=1e-3))
+    with pytest.raises(NotImplementedError):
+        instr_dur.update(None)
